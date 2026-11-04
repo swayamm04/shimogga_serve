@@ -8,6 +8,9 @@ async function connectDB() {
 
   if (!uri) {
     console.error('MONGO_URI is not defined in environment variables.');
+    if (process.env.NODE_ENV === 'production') {
+      console.warn('⚠️ ATTENTION: On Render production, ensure you add MONGO_URI in your Web Service Environment Variables.');
+    }
     return tryFallbackMongo();
   }
 

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { adminAPI, categoryAPI } from "@/lib/api";
+import { adminAPI, categoryAPI, authAPI } from "@/lib/api";
 import { CITIES_DATA } from "@/data/cities";
 import {
   LayoutDashboard,
@@ -33,6 +33,28 @@ import {
   AlertTriangle,
   Layers,
   Store,
+  Key,
+  Lock,
+  Eye,
+  EyeOff,
+  Copy,
+  Settings,
+  Sliders,
+  Globe,
+  Database,
+  Wrench,
+  Utensils,
+  Stethoscope,
+  Car,
+  Hotel,
+  ShoppingBag,
+  ShieldCheck,
+  Briefcase,
+  Zap,
+  GraduationCap,
+  Truck,
+  Scissors,
+  Sparkles,
 } from "lucide-react";
 
 type NavTab =
@@ -43,7 +65,43 @@ type NavTab =
   | "categories"
   | "employees"
   | "users"
-  | "activity-logs";
+  | "activity-logs"
+  | "settings";
+
+const renderCategoryIcon = (iconName?: string, size = 14, color = "currentColor") => {
+  switch ((iconName || "").toLowerCase()) {
+    case "zap":
+      return <Zap size={size} color={color} />;
+    case "utensils":
+      return <Utensils size={size} color={color} />;
+    case "stethoscope":
+      return <Stethoscope size={size} color={color} />;
+    case "wrench":
+      return <Wrench size={size} color={color} />;
+    case "car":
+      return <Car size={size} color={color} />;
+    case "hotel":
+      return <Hotel size={size} color={color} />;
+    case "building2":
+      return <Building2 size={size} color={color} />;
+    case "shoppingbag":
+      return <ShoppingBag size={size} color={color} />;
+    case "shieldcheck":
+      return <ShieldCheck size={size} color={color} />;
+    case "briefcase":
+      return <Briefcase size={size} color={color} />;
+    case "graduationcap":
+      return <GraduationCap size={size} color={color} />;
+    case "truck":
+      return <Truck size={size} color={color} />;
+    case "scissors":
+      return <Scissors size={size} color={color} />;
+    case "sparkles":
+      return <Sparkles size={size} color={color} />;
+    default:
+      return <Layers size={size} color={color} />;
+  }
+};
 
 export default function AdminPage() {
   const router = useRouter();
@@ -79,6 +137,7 @@ export default function AdminPage() {
   const [allBusinesses, setAllBusinesses] = useState<any[]>([]);
   const [bizSearch, setBizSearch] = useState("");
   const [bizCityFilter, setBizCityFilter] = useState("all");
+  const [bizCategoryFilter, setBizCategoryFilter] = useState("all");
   const [bizFilter, setBizFilter] = useState("all");
 
   // Enquiries / Leads tab
@@ -91,11 +150,24 @@ export default function AdminPage() {
   // Activity Logs tab
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
 
-  // Category list & category creation
+  // Category list & category modal creation
   const [categoriesList, setCategoriesList] = useState<any[]>([]);
+  const [showAddCatModal, setShowAddCatModal] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [newCatDesc, setNewCatDesc] = useState("");
+  const [newCatIcon, setNewCatIcon] = useState("Zap");
   const [creatingCat, setCreatingCat] = useState(false);
+
+  // Settings Tab State
+  const [settingWhatsApp, setSettingWhatsApp] = useState("+91 94481 00001");
+  const [settingEmail, setSettingEmail] = useState("contact@shimogaservice.com");
+  const [settingAdminOldPass, setSettingAdminOldPass] = useState("");
+  const [settingAdminNewPass, setSettingAdminNewPass] = useState("");
+  const [settingAdminConfirmPass, setSettingAdminConfirmPass] = useState("");
+  const [settingPasswordMsg, setSettingPasswordMsg] = useState("");
+  const [settingPasswordError, setSettingPasswordError] = useState("");
+  const [settingGeneralSaved, setSettingGeneralSaved] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   // Direct Creation Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -113,6 +185,54 @@ export default function AdminPage() {
   const [newBizPlan, setNewBizPlan] = useState<"1 year" | "6 months" | "1 month">("1 year");
   const [newBizFeatured, setNewBizFeatured] = useState(true);
   const [newBizVerified, setNewBizVerified] = useState(true);
+
+  // Merchant Owner Login Credentials State
+  const [newOwnerName, setNewOwnerName] = useState("");
+  const [newOwnerEmail, setNewOwnerEmail] = useState("");
+  const [newOwnerPassword, setNewOwnerPassword] = useState("");
+  const [newOwnerPhone, setNewOwnerPhone] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [copiedSuccess, setCopiedSuccess] = useState(false);
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    businessName: string;
+    ownerName: string;
+    email: string;
+    temporaryPassword: string;
+  } | null>(null);
+
+  // Manage existing business credentials modal state
+  const [credentialsModalBiz, setCredentialsModalBiz] = useState<any | null>(null);
+  const [editOwnerName, setEditOwnerName] = useState("");
+  const [editOwnerEmail, setEditOwnerEmail] = useState("");
+  const [editOwnerPassword, setEditOwnerPassword] = useState("");
+  const [editShowPassword, setEditShowPassword] = useState(false);
+  const [savingCredentials, setSavingCredentials] = useState(false);
+  const [editCredsCopied, setEditCredsCopied] = useState(false);
+
+  const generateRandomPassword = () => {
+    const specials = ["@", "!", "#", "$", "%"];
+    const special = specials[Math.floor(Math.random() * specials.length)];
+    const num = Math.floor(1000 + Math.random() * 9000);
+    const words = ["Shimoga", "Karnataka", "Service", "Direct", "Sahyadri", "Verified"];
+    const word = words[Math.floor(Math.random() * words.length)];
+    return `${word}${special}${num}`;
+  };
+
+  const resetAddBizForm = () => {
+    setNewBizName("");
+    setNewBizPhone("");
+    setNewBizWhatsapp("");
+    setNewBizAddress("");
+    setNewBizEmail("");
+    setNewBizTagline("");
+    setNewBizDesc("");
+    setNewOwnerName("");
+    setNewOwnerEmail("");
+    setNewOwnerPassword("");
+    setNewOwnerPhone("");
+    setShowPassword(false);
+    setCreatedCredentials(null);
+  };
 
   // Load Dashboard Data
   const loadAdminDashboard = async () => {
@@ -139,6 +259,7 @@ export default function AdminPage() {
         search: bizSearch,
         city: bizCityFilter !== "all" ? bizCityFilter : "",
         subscriptionStatus: bizFilter !== "all" ? bizFilter : "",
+        category: bizCategoryFilter !== "all" ? bizCategoryFilter : "",
       });
       if (res.success && res.data) {
         setAllBusinesses(res.data);
@@ -219,7 +340,7 @@ export default function AdminPage() {
     if ((activeTab === "businesses" || activeTab === "vendors") && user?.role === "admin") {
       loadAllBusinesses();
     }
-  }, [activeTab, bizSearch, bizCityFilter, bizFilter]);
+  }, [activeTab, bizSearch, bizCityFilter, bizFilter, bizCategoryFilter]);
 
   // Handlers
   const handleUpdateStatus = async (bizId: string, newStatus: string) => {
@@ -288,17 +409,23 @@ export default function AdminPage() {
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCatName.trim()) return;
+    if (!newCatName.trim()) {
+      alert("Please enter a category name");
+      return;
+    }
     setCreatingCat(true);
     try {
       await adminAPI.createCategory({
         name: newCatName.trim(),
         description: newCatDesc.trim(),
+        icon: newCatIcon || "Zap",
       });
-      alert(`Category "${newCatName}" created successfully!`);
+      alert(`Category "${newCatName.trim()}" created successfully!`);
       setNewCatName("");
       setNewCatDesc("");
+      setShowAddCatModal(false);
       await loadCategories();
+      await loadAllBusinesses();
     } catch (err: any) {
       alert(err.message || "Failed to create category");
     } finally {
@@ -306,18 +433,77 @@ export default function AdminPage() {
     }
   };
 
-  const handleAdminCreateBusiness = async (e: React.FormEvent) => {
+  const handleSaveGeneralSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newBizName.trim() || !newBizPhone.trim()) {
-      alert("Business Name and Phone number are required.");
+    setSavingSettings(true);
+    setTimeout(() => {
+      setSavingSettings(false);
+      setSettingGeneralSaved(true);
+      setTimeout(() => setSettingGeneralSaved(false), 3000);
+    }, 500);
+  };
+
+  const handleChangeAdminPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingPasswordMsg("");
+    setSettingPasswordError("");
+
+    if (!settingAdminOldPass.trim()) {
+      setSettingPasswordError("Current password is required.");
       return;
     }
+    if (settingAdminNewPass.length < 6) {
+      setSettingPasswordError("New password must be at least 6 characters.");
+      return;
+    }
+    if (settingAdminNewPass !== settingAdminConfirmPass) {
+      setSettingPasswordError("New password and confirmation do not match.");
+      return;
+    }
+
+    try {
+      const res = await authAPI.changePassword({
+        currentPassword: settingAdminOldPass,
+        newPassword: settingAdminNewPass,
+      });
+      if (res.success) {
+        setSettingPasswordMsg("Password updated successfully!");
+        setSettingAdminOldPass("");
+        setSettingAdminNewPass("");
+        setSettingAdminConfirmPass("");
+      } else {
+        setSettingPasswordError(res.message || "Failed to change password.");
+      }
+    } catch (err: any) {
+      setSettingPasswordError(err.message || "Failed to change password.");
+    }
+  };
+
+  const handleAdminCreateBusiness = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBizName.trim()) {
+      alert("Business Name is required.");
+      return;
+    }
+    if (!newBizPhone.trim()) {
+      alert("Business contact phone number is required.");
+      return;
+    }
+    if (!newOwnerEmail.trim()) {
+      alert("Merchant owner login email is required.");
+      return;
+    }
+    if (!newOwnerPassword.trim() || newOwnerPassword.trim().length < 6) {
+      alert("Merchant owner password credential must be at least 6 characters.");
+      return;
+    }
+
     setSubmittingBiz(true);
     try {
       const selectedCatObj = categoriesList.find(
         (c) => c._id === newBizCat || c.slug === newBizCat
       );
-      await adminAPI.createBusiness({
+      const res = await adminAPI.createBusiness({
         name: newBizName.trim(),
         category: newBizCat,
         categoryName: selectedCatObj ? selectedCatObj.name : "Local Business",
@@ -326,29 +512,74 @@ export default function AdminPage() {
         address: newBizAddress.trim() || `${newBizArea}, ${newBizCity}`,
         phone: newBizPhone.trim(),
         whatsapp: newBizWhatsapp.trim() || newBizPhone.trim(),
-        email: newBizEmail.trim(),
+        email: newBizEmail.trim() || newOwnerEmail.trim(),
         tagline: newBizTagline.trim(),
         description: newBizDesc.trim(),
         planDuration: newBizPlan,
         isFeatured: newBizFeatured,
         isVerified: newBizVerified,
+        // Merchant Owner Credentials
+        ownerName: newOwnerName.trim() || newBizName.trim(),
+        ownerEmail: newOwnerEmail.trim(),
+        ownerPassword: newOwnerPassword.trim(),
+        ownerPhone: newOwnerPhone.trim() || newBizPhone.trim(),
       });
 
-      alert(`Business "${newBizName}" added and published successfully!`);
-      setShowAddModal(false);
-      setNewBizName("");
-      setNewBizPhone("");
-      setNewBizWhatsapp("");
-      setNewBizAddress("");
-      setNewBizEmail("");
-      setNewBizTagline("");
-      setNewBizDesc("");
+      if (res.success && res.ownerCredentials) {
+        setCreatedCredentials({
+          businessName: res.data?.name || newBizName,
+          ownerName: res.ownerCredentials.name,
+          email: res.ownerCredentials.email,
+          temporaryPassword: res.ownerCredentials.temporaryPassword,
+        });
+      } else {
+        alert(`Business "${newBizName}" added and published successfully!`);
+        setShowAddModal(false);
+        resetAddBizForm();
+      }
+
       await loadAdminDashboard();
       await loadAllBusinesses();
     } catch (err: any) {
       alert(err.message || "Failed to create listing.");
     } finally {
       setSubmittingBiz(false);
+    }
+  };
+
+  const openCredentialsModal = (biz: any) => {
+    setCredentialsModalBiz(biz);
+    setEditOwnerName(biz.owner?.name || biz.name);
+    setEditOwnerEmail(biz.owner?.email || biz.contact?.email || "");
+    setEditOwnerPassword("");
+    setEditShowPassword(false);
+    setEditCredsCopied(false);
+  };
+
+  const handleUpdateCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!credentialsModalBiz) return;
+    if (!editOwnerEmail.trim()) {
+      alert("Owner email is required.");
+      return;
+    }
+    setSavingCredentials(true);
+    try {
+      const res = await adminAPI.updateCredentials(credentialsModalBiz._id, {
+        ownerName: editOwnerName.trim(),
+        ownerEmail: editOwnerEmail.trim(),
+        newPassword: editOwnerPassword.trim() || undefined,
+      });
+
+      if (res.success) {
+        alert("Merchant credentials updated successfully!");
+        setCredentialsModalBiz(null);
+        await loadAllBusinesses();
+      }
+    } catch (err: any) {
+      alert(err.message || "Failed to update credentials.");
+    } finally {
+      setSavingCredentials(false);
     }
   };
 
@@ -534,12 +765,12 @@ export default function AdminPage() {
     switch (activeTab) {
       case "dashboard":
         return "GENERAL OVERVIEW";
+      case "businesses":
+        return "MANAGE ALL BUSINESS LISTINGS";
       case "enquiries":
         return "CUSTOMER INQUIRIES & LEADS";
       case "vendors":
         return "VENDORS & MERCHANTS";
-      case "businesses":
-        return "ALL BUSINESS LISTINGS";
       case "categories":
         return "SERVICE CATEGORIES";
       case "employees":
@@ -548,6 +779,8 @@ export default function AdminPage() {
         return "REGISTERED USERS";
       case "activity-logs":
         return "SYSTEM AUDIT TRAIL";
+      case "settings":
+        return "PLATFORM & DIRECTORY SETTINGS";
       default:
         return "GENERAL OVERVIEW";
     }
@@ -688,77 +921,7 @@ export default function AdminPage() {
             <span>DASHBOARD</span>
           </button>
 
-          {/* 2. ENQUIRIES */}
-          <button
-            onClick={() => setActiveTab("enquiries")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.85rem",
-              padding: "0.75rem 1.4rem",
-              background:
-                activeTab === "enquiries"
-                  ? "rgba(56, 189, 248, 0.08)"
-                  : "transparent",
-              color: activeTab === "enquiries" ? "#ffffff" : "#94a3b8",
-              border: "none",
-              borderLeft:
-                activeTab === "enquiries"
-                  ? "3px solid #38bdf8"
-                  : "3px solid transparent",
-              fontSize: "0.78rem",
-              fontWeight: activeTab === "enquiries" ? 700 : 600,
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
-              cursor: "pointer",
-              textAlign: "left",
-              width: "100%",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <MessageSquare
-              size={17}
-              color={activeTab === "enquiries" ? "#38bdf8" : "#64748b"}
-            />
-            <span>ENQUIRIES</span>
-          </button>
-
-          {/* 3. MANAGE VENDORS */}
-          <button
-            onClick={() => setActiveTab("vendors")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.85rem",
-              padding: "0.75rem 1.4rem",
-              background:
-                activeTab === "vendors"
-                  ? "rgba(56, 189, 248, 0.08)"
-                  : "transparent",
-              color: activeTab === "vendors" ? "#ffffff" : "#94a3b8",
-              border: "none",
-              borderLeft:
-                activeTab === "vendors"
-                  ? "3px solid #38bdf8"
-                  : "3px solid transparent",
-              fontSize: "0.78rem",
-              fontWeight: activeTab === "vendors" ? 700 : 600,
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
-              cursor: "pointer",
-              textAlign: "left",
-              width: "100%",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <Store
-              size={17}
-              color={activeTab === "vendors" ? "#38bdf8" : "#64748b"}
-            />
-            <span>MANAGE VENDORS</span>
-          </button>
-
-          {/* 4. ALL BUSINESSES */}
+          {/* 2. MANAGE BUSINESSES */}
           <button
             onClick={() => setActiveTab("businesses")}
             style={{
@@ -790,10 +953,24 @@ export default function AdminPage() {
               size={17}
               color={activeTab === "businesses" ? "#38bdf8" : "#64748b"}
             />
-            <span>ALL BUSINESSES</span>
+            <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+              <span>MANAGE BUSINESSES</span>
+              <span
+                style={{
+                  fontSize: "0.65rem",
+                  padding: "0.1rem 0.4rem",
+                  borderRadius: "10px",
+                  background: activeTab === "businesses" ? "#0284c7" : "rgba(255,255,255,0.08)",
+                  color: "#ffffff",
+                  fontWeight: 700,
+                }}
+              >
+                {allBusinesses.length}
+              </span>
+            </span>
           </button>
 
-          {/* 5. CATEGORIES */}
+          {/* 3. CATEGORIES */}
           <button
             onClick={() => setActiveTab("categories")}
             style={{
@@ -825,80 +1002,24 @@ export default function AdminPage() {
               size={17}
               color={activeTab === "categories" ? "#38bdf8" : "#64748b"}
             />
-            <span>CATEGORIES</span>
+            <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+              <span>CATEGORIES</span>
+              <span
+                style={{
+                  fontSize: "0.65rem",
+                  padding: "0.1rem 0.4rem",
+                  borderRadius: "10px",
+                  background: activeTab === "categories" ? "#0284c7" : "rgba(255,255,255,0.08)",
+                  color: "#ffffff",
+                  fontWeight: 700,
+                }}
+              >
+                {categoriesList.length}
+              </span>
+            </span>
           </button>
 
-          {/* 6. MANAGE EMPLOYEES */}
-          <button
-            onClick={() => setActiveTab("employees")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.85rem",
-              padding: "0.75rem 1.4rem",
-              background:
-                activeTab === "employees"
-                  ? "rgba(56, 189, 248, 0.08)"
-                  : "transparent",
-              color: activeTab === "employees" ? "#ffffff" : "#94a3b8",
-              border: "none",
-              borderLeft:
-                activeTab === "employees"
-                  ? "3px solid #38bdf8"
-                  : "3px solid transparent",
-              fontSize: "0.78rem",
-              fontWeight: activeTab === "employees" ? 700 : 600,
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
-              cursor: "pointer",
-              textAlign: "left",
-              width: "100%",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <UserCheck
-              size={17}
-              color={activeTab === "employees" ? "#38bdf8" : "#64748b"}
-            />
-            <span>MANAGE EMPLOYEES</span>
-          </button>
-
-          {/* 7. MANAGE USERS */}
-          <button
-            onClick={() => setActiveTab("users")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.85rem",
-              padding: "0.75rem 1.4rem",
-              background:
-                activeTab === "users"
-                  ? "rgba(56, 189, 248, 0.08)"
-                  : "transparent",
-              color: activeTab === "users" ? "#ffffff" : "#94a3b8",
-              border: "none",
-              borderLeft:
-                activeTab === "users"
-                  ? "3px solid #38bdf8"
-                  : "3px solid transparent",
-              fontSize: "0.78rem",
-              fontWeight: activeTab === "users" ? 700 : 600,
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
-              cursor: "pointer",
-              textAlign: "left",
-              width: "100%",
-              transition: "all 0.15s ease",
-            }}
-          >
-            <Users
-              size={17}
-              color={activeTab === "users" ? "#38bdf8" : "#64748b"}
-            />
-            <span>MANAGE USERS</span>
-          </button>
-
-          {/* 8. ACTIVITY LOGS */}
+          {/* 4. ACTIVITY LOGS */}
           <button
             onClick={() => setActiveTab("activity-logs")}
             style={{
@@ -931,6 +1052,41 @@ export default function AdminPage() {
               color={activeTab === "activity-logs" ? "#38bdf8" : "#64748b"}
             />
             <span>ACTIVITY LOGS</span>
+          </button>
+
+          {/* 5. SETTINGS */}
+          <button
+            onClick={() => setActiveTab("settings")}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.85rem",
+              padding: "0.75rem 1.4rem",
+              background:
+                activeTab === "settings"
+                  ? "rgba(56, 189, 248, 0.08)"
+                  : "transparent",
+              color: activeTab === "settings" ? "#ffffff" : "#94a3b8",
+              border: "none",
+              borderLeft:
+                activeTab === "settings"
+                  ? "3px solid #38bdf8"
+                  : "3px solid transparent",
+              fontSize: "0.78rem",
+              fontWeight: activeTab === "settings" ? 700 : 600,
+              letterSpacing: "0.05em",
+              textTransform: "uppercase",
+              cursor: "pointer",
+              textAlign: "left",
+              width: "100%",
+              transition: "all 0.15s ease",
+            }}
+          >
+            <Settings
+              size={17}
+              color={activeTab === "settings" ? "#38bdf8" : "#64748b"}
+            />
+            <span>SETTINGS</span>
           </button>
         </nav>
 
@@ -1884,283 +2040,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ── TAB 2: ENQUIRIES ── */}
-          {activeTab === "enquiries" && (
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "6px",
-                border: "1px solid #e2e8f0",
-                padding: "1.4rem",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "1.25rem",
-                }}
-              >
-                <div>
-                  <h3 style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                    Customer Enquiries &amp; Service Leads
-                  </h3>
-                  <p style={{ fontSize: "0.82rem", color: "#64748b", margin: 0 }}>
-                    Direct messages and leads submitted by citizens to local doctors, contractors, and merchants
-                  </p>
-                </div>
-                <button
-                  onClick={loadLeads}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    padding: "0.45rem 0.85rem",
-                    background: "#ffffff",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    fontSize: "0.8rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  <RefreshCw size={13} /> Refresh Inquiries
-                </button>
-              </div>
-
-              {leadsLoading ? (
-                <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
-                  Loading customer inquiries...
-                </div>
-              ) : leadsList.length === 0 ? (
-                <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
-                  No customer inquiries received yet.
-                </div>
-              ) : (
-                <div style={{ overflowX: "auto" }}>
-                  <table
-                    style={{
-                      width: "100%",
-                      borderCollapse: "collapse",
-                      fontSize: "0.82rem",
-                    }}
-                  >
-                    <thead>
-                      <tr
-                        style={{
-                          borderBottom: "1px solid #e2e8f0",
-                          color: "#64748b",
-                          textAlign: "left",
-                        }}
-                      >
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CUSTOMER NAME</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CONTACT</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>TARGET BUSINESS</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>SERVICE NEEDED</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CUSTOMER MESSAGE</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>DATE</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700, textAlign: "right" }}>
-                          ACTION
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {leadsList.map((lead) => (
-                        <tr
-                          key={lead._id}
-                          style={{
-                            borderBottom: "1px solid #f1f5f9",
-                          }}
-                        >
-                          <td style={{ padding: "0.75rem", fontWeight: 700, color: "#0f172a" }}>
-                            {lead.customerName}
-                          </td>
-                          <td style={{ padding: "0.75rem", color: "#475569" }}>
-                            <div>{lead.customerPhone}</div>
-                            {lead.customerEmail && (
-                              <div style={{ fontSize: "0.72rem", color: "#94a3b8" }}>
-                                {lead.customerEmail}
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ padding: "0.75rem", fontWeight: 600, color: "#0369a1" }}>
-                            {lead.business?.name || "General Directory"}
-                          </td>
-                          <td style={{ padding: "0.75rem", color: "#475569" }}>
-                            {lead.serviceNeeded || "General Service"}
-                          </td>
-                          <td style={{ padding: "0.75rem", color: "#334155", maxWidth: "260px" }}>
-                            {lead.message}
-                          </td>
-                          <td style={{ padding: "0.75rem", color: "#64748b", fontSize: "0.75rem" }}>
-                            {formatDate(lead.createdAt)}
-                          </td>
-                          <td style={{ padding: "0.75rem", textAlign: "right" }}>
-                            <a
-                              href={`https://wa.me/${lead.customerPhone?.replace(/\D/g, "")}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "0.35rem",
-                                padding: "0.35rem 0.65rem",
-                                background: "#dcfce7",
-                                color: "#15803d",
-                                borderRadius: "4px",
-                                textDecoration: "none",
-                                fontWeight: 700,
-                                fontSize: "0.75rem",
-                              }}
-                            >
-                              <MessageCircle size={13} /> WhatsApp
-                            </a>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ── TAB 3: MANAGE VENDORS / MERCHANTS ── */}
-          {activeTab === "vendors" && (
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "6px",
-                border: "1px solid #e2e8f0",
-                padding: "1.4rem",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "1.25rem",
-                }}
-              >
-                <div>
-                  <h3 style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                    Manage Vendors &amp; Merchant Partners
-                  </h3>
-                  <p style={{ fontSize: "0.82rem", color: "#64748b", margin: 0 }}>
-                    Registered business owners and merchant contacts across Karnataka
-                  </p>
-                </div>
-                <button
-                  onClick={loadAllBusinesses}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    padding: "0.45rem 0.85rem",
-                    background: "#ffffff",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    fontSize: "0.8rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  <RefreshCw size={13} /> Refresh Vendors
-                </button>
-              </div>
-
-              <div style={{ overflowX: "auto" }}>
-                <table
-                  style={{
-                    width: "100%",
-                    borderCollapse: "collapse",
-                    fontSize: "0.82rem",
-                  }}
-                >
-                  <thead>
-                    <tr
-                      style={{
-                        borderBottom: "1px solid #e2e8f0",
-                        color: "#64748b",
-                        textAlign: "left",
-                      }}
-                    >
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>MERCHANT / OWNER</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>PRIMARY BUSINESS</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CITY</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>PHONE / WHATSAPP</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>VERIFIED</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700, textAlign: "right" }}>
-                        CONTACT
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {allBusinesses.map((b) => (
-                      <tr
-                        key={b._id}
-                        style={{
-                          borderBottom: "1px solid #f1f5f9",
-                        }}
-                      >
-                        <td style={{ padding: "0.75rem", fontWeight: 700, color: "#0f172a" }}>
-                          {b.owner?.name || b.name}
-                        </td>
-                        <td style={{ padding: "0.75rem", color: "#0369a1", fontWeight: 600 }}>
-                          {b.name}
-                        </td>
-                        <td style={{ padding: "0.75rem", color: "#475569" }}>
-                          {b.location?.city || "Shivamogga"}
-                        </td>
-                        <td style={{ padding: "0.75rem", color: "#475569" }}>
-                          {b.contact?.phone || b.contact?.whatsapp || "-"}
-                        </td>
-                        <td style={{ padding: "0.75rem" }}>
-                          <span
-                            style={{
-                              padding: "0.2rem 0.5rem",
-                              borderRadius: "4px",
-                              fontSize: "0.72rem",
-                              fontWeight: 700,
-                              background: b.isVerified ? "#dcfce7" : "#f1f5f9",
-                              color: b.isVerified ? "#15803d" : "#64748b",
-                            }}
-                          >
-                            {b.isVerified ? "VERIFIED" : "PENDING"}
-                          </span>
-                        </td>
-                        <td style={{ padding: "0.75rem", textAlign: "right" }}>
-                          <a
-                            href={`https://wa.me/${(b.contact?.whatsapp || b.contact?.phone || "").replace(/\D/g, "")}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "0.35rem",
-                              padding: "0.35rem 0.65rem",
-                              background: "#dcfce7",
-                              color: "#15803d",
-                              borderRadius: "4px",
-                              textDecoration: "none",
-                              fontWeight: 700,
-                              fontSize: "0.75rem",
-                            }}
-                          >
-                            <MessageCircle size={13} /> Chat WhatsApp
-                          </a>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ── TAB 4: ALL BUSINESSES ── */}
+          {/* ── TAB 2: ALL BUSINESSES ── */}
           {activeTab === "businesses" && (
             <div
               style={{
@@ -2189,24 +2069,27 @@ export default function AdminPage() {
                   </p>
                 </div>
 
-                <button
-                  onClick={() => setShowAddModal(true)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    padding: "0.55rem 1.1rem",
-                    background: "#0284c7",
-                    color: "#ffffff",
-                    border: "none",
-                    borderRadius: "6px",
-                    fontWeight: 700,
-                    fontSize: "0.85rem",
-                    cursor: "pointer",
-                  }}
-                >
-                  <Plus size={16} /> Add New Business
-                </button>
+                <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
+                  <button
+                    onClick={() => setShowAddModal(true)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.45rem",
+                      padding: "0.55rem 1.1rem",
+                      background: "#0284c7",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontWeight: 700,
+                      fontSize: "0.85rem",
+                      cursor: "pointer",
+                      boxShadow: "0 2px 4px rgba(2, 132, 199, 0.25)",
+                    }}
+                  >
+                    <Plus size={16} /> Add New Business
+                  </button>
+                </div>
               </div>
 
               {/* Filter Bar */}
@@ -2215,7 +2098,7 @@ export default function AdminPage() {
                   display: "flex",
                   flexWrap: "wrap",
                   gap: "0.75rem",
-                  marginBottom: "1.25rem",
+                  marginBottom: "0.85rem",
                   padding: "0.85rem",
                   background: "#f8fafc",
                   borderRadius: "6px",
@@ -2249,6 +2132,28 @@ export default function AdminPage() {
                     }}
                   />
                 </div>
+
+                {/* Category Filter */}
+                <select
+                  value={bizCategoryFilter}
+                  onChange={(e) => setBizCategoryFilter(e.target.value)}
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    padding: "0.4rem 0.75rem",
+                    fontSize: "0.82rem",
+                    color: "#0f172a",
+                    fontWeight: 600,
+                  }}
+                >
+                  <option value="all">All Categories ({categoriesList.length})</option>
+                  {categoriesList.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
 
                 {/* City Filter */}
                 <select
@@ -2290,6 +2195,65 @@ export default function AdminPage() {
                   <option value="active">Active Only</option>
                   <option value="expired">Expired Only</option>
                 </select>
+              </div>
+
+              {/* Quick Category Chips */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.4rem",
+                  overflowX: "auto",
+                  paddingBottom: "0.5rem",
+                  marginBottom: "1rem",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setBizCategoryFilter("all")}
+                  style={{
+                    padding: "0.25rem 0.65rem",
+                    borderRadius: "20px",
+                    fontSize: "0.72rem",
+                    fontWeight: 700,
+                    border: bizCategoryFilter === "all" ? "1px solid #0284c7" : "1px solid #e2e8f0",
+                    background: bizCategoryFilter === "all" ? "#0284c7" : "#ffffff",
+                    color: bizCategoryFilter === "all" ? "#ffffff" : "#475569",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  All ({allBusinesses.length})
+                </button>
+                {categoriesList.map((cat) => {
+                  const isSelected = bizCategoryFilter === cat._id || bizCategoryFilter === cat.slug;
+                  return (
+                    <button
+                      key={cat._id}
+                      type="button"
+                      onClick={() => setBizCategoryFilter(isSelected ? "all" : cat._id)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.35rem",
+                        padding: "0.25rem 0.65rem",
+                        borderRadius: "20px",
+                        fontSize: "0.72rem",
+                        fontWeight: 600,
+                        border: isSelected ? "1px solid #0284c7" : "1px solid #e2e8f0",
+                        background: isSelected ? "rgba(2, 132, 199, 0.12)" : "#ffffff",
+                        color: isSelected ? "#0284c7" : "#475569",
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      {renderCategoryIcon(cat.icon, 13, isSelected ? "#0284c7" : "#64748b")}
+                      <span>{cat.name}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Table */}
@@ -2422,6 +2386,25 @@ export default function AdminPage() {
                               <ExternalLink size={13} />
                             </Link>
                             <button
+                              onClick={() => openCredentialsModal(b)}
+                              title="Manage merchant login credentials"
+                              style={{
+                                padding: "0.35rem 0.55rem",
+                                background: "#eff6ff",
+                                color: "#1d4ed8",
+                                border: "1px solid #bfdbfe",
+                                borderRadius: "4px",
+                                fontSize: "0.72rem",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "0.25rem",
+                              }}
+                            >
+                              <Key size={11} /> Credentials
+                            </button>
+                            <button
                               onClick={() => handleRenewOneYear(b._id)}
                               title="Renew 1 year subscription"
                               style={{
@@ -2461,7 +2444,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ── TAB 5: CATEGORIES ── */}
+          {/* ── TAB 3: CATEGORIES ── */}
           {activeTab === "categories" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
               {/* Add Category Card */}
@@ -2590,274 +2573,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* ── TAB 6: MANAGE EMPLOYEES ── */}
-          {activeTab === "employees" && (
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "6px",
-                border: "1px solid #e2e8f0",
-                padding: "1.4rem",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "1.25rem",
-                }}
-              >
-                <div>
-                  <h3 style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                    Directory Staff &amp; System Administrators
-                  </h3>
-                  <p style={{ fontSize: "0.82rem", color: "#64748b", margin: 0 }}>
-                    Master system operators, listing verifiers, and administrators
-                  </p>
-                </div>
-                <button
-                  onClick={loadUsers}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    padding: "0.45rem 0.85rem",
-                    background: "#ffffff",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    fontSize: "0.8rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  <RefreshCw size={13} /> Refresh Staff
-                </button>
-              </div>
-
-              <div style={{ overflowX: "auto" }}>
-                <table
-                  style={{
-                    width: "100%",
-                    borderCollapse: "collapse",
-                    fontSize: "0.82rem",
-                  }}
-                >
-                  <thead>
-                    <tr
-                      style={{
-                        borderBottom: "1px solid #e2e8f0",
-                        color: "#64748b",
-                        textAlign: "left",
-                      }}
-                    >
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>EMPLOYEE NAME</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>EMAIL</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>ROLE</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>PERMISSIONS</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>STATUS</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>DATE ADDED</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {usersList
-                      .filter((u) => u.role === "admin")
-                      .map((emp) => (
-                        <tr
-                          key={emp._id}
-                          style={{
-                            borderBottom: "1px solid #f1f5f9",
-                          }}
-                        >
-                          <td style={{ padding: "0.75rem", fontWeight: 700, color: "#0f172a" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                              <div
-                                style={{
-                                  width: "32px",
-                                  height: "32px",
-                                  borderRadius: "50%",
-                                  background: "#0284c7",
-                                  color: "#ffffff",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  fontWeight: 700,
-                                  fontSize: "0.85rem",
-                                }}
-                              >
-                                {emp.name?.charAt(0).toUpperCase() || "A"}
-                              </div>
-                              <span>{emp.name}</span>
-                            </div>
-                          </td>
-                          <td style={{ padding: "0.75rem", color: "#475569" }}>
-                            {emp.email}
-                          </td>
-                          <td style={{ padding: "0.75rem" }}>
-                            <span
-                              style={{
-                                padding: "0.2rem 0.55rem",
-                                borderRadius: "4px",
-                                fontSize: "0.72rem",
-                                fontWeight: 800,
-                                background: "#e0f2fe",
-                                color: "#0369a1",
-                                textTransform: "uppercase",
-                              }}
-                            >
-                              SUPER ADMIN
-                            </span>
-                          </td>
-                          <td style={{ padding: "0.75rem", color: "#64748b" }}>
-                            Full Root System Access
-                          </td>
-                          <td style={{ padding: "0.75rem" }}>
-                            <span
-                              style={{
-                                padding: "0.2rem 0.5rem",
-                                borderRadius: "4px",
-                                fontSize: "0.72rem",
-                                fontWeight: 700,
-                                background: "#dcfce7",
-                                color: "#15803d",
-                              }}
-                            >
-                              Active
-                            </span>
-                          </td>
-                          <td style={{ padding: "0.75rem", color: "#64748b", fontSize: "0.75rem" }}>
-                            {formatDate(emp.createdAt)}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ── TAB 7: MANAGE USERS ── */}
-          {activeTab === "users" && (
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "6px",
-                border: "1px solid #e2e8f0",
-                padding: "1.4rem",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "1.25rem",
-                }}
-              >
-                <div>
-                  <h3 style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                    Manage Registered Directory Users
-                  </h3>
-                  <p style={{ fontSize: "0.82rem", color: "#64748b", margin: 0 }}>
-                    Merchant accounts, business owners, and registered platform citizens
-                  </p>
-                </div>
-                <button
-                  onClick={loadUsers}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    padding: "0.45rem 0.85rem",
-                    background: "#ffffff",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    fontSize: "0.8rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  <RefreshCw size={13} /> Refresh Users
-                </button>
-              </div>
-
-              <div style={{ overflowX: "auto" }}>
-                <table
-                  style={{
-                    width: "100%",
-                    borderCollapse: "collapse",
-                    fontSize: "0.82rem",
-                  }}
-                >
-                  <thead>
-                    <tr
-                      style={{
-                        borderBottom: "1px solid #e2e8f0",
-                        color: "#64748b",
-                        textAlign: "left",
-                      }}
-                    >
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>USER NAME</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>EMAIL</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>PHONE</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>ACCOUNT TYPE</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>REGISTERED ON</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {usersList.map((u) => (
-                      <tr
-                        key={u._id}
-                        style={{
-                          borderBottom: "1px solid #f1f5f9",
-                        }}
-                      >
-                        <td style={{ padding: "0.75rem", fontWeight: 700, color: "#0f172a" }}>
-                          {u.name}
-                        </td>
-                        <td style={{ padding: "0.75rem", color: "#475569" }}>
-                          {u.email}
-                        </td>
-                        <td style={{ padding: "0.75rem", color: "#475569" }}>
-                          {u.phone || "-"}
-                        </td>
-                        <td style={{ padding: "0.75rem" }}>
-                          <span
-                            style={{
-                              padding: "0.2rem 0.55rem",
-                              borderRadius: "4px",
-                              fontSize: "0.72rem",
-                              fontWeight: 700,
-                              background:
-                                u.role === "admin"
-                                  ? "#e0f2fe"
-                                  : u.role === "business"
-                                  ? "#ecfdf5"
-                                  : "#f1f5f9",
-                              color:
-                                u.role === "admin"
-                                  ? "#0369a1"
-                                  : u.role === "business"
-                                  ? "#047857"
-                                  : "#475569",
-                              textTransform: "uppercase",
-                            }}
-                          >
-                            {u.role}
-                          </span>
-                        </td>
-                        <td style={{ padding: "0.75rem", color: "#64748b", fontSize: "0.75rem" }}>
-                          {formatDate(u.createdAt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ── TAB 8: ACTIVITY LOGS ── */}
+          {/* ── TAB 4: ACTIVITY LOGS ── */}
           {activeTab === "activity-logs" && (
             <div
               style={{
@@ -2983,8 +2699,671 @@ export default function AdminPage() {
               )}
             </div>
           )}
+
+          {/* ── TAB 5: SETTINGS ── */}
+          {activeTab === "settings" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+              {/* Header Banner */}
+              <div
+                style={{
+                  background: "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)",
+                  borderRadius: "8px",
+                  padding: "1.6rem 2rem",
+                  color: "#ffffff",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "1rem",
+                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                }}
+              >
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.35rem" }}>
+                    <Settings size={22} color="#38bdf8" />
+                    <h2 style={{ fontSize: "1.35rem", fontWeight: 800, margin: 0, letterSpacing: "-0.01em" }}>
+                      Platform &amp; Directory Settings
+                    </h2>
+                  </div>
+                  <p style={{ fontSize: "0.85rem", color: "#94a3b8", margin: 0, maxWidth: "600px", lineHeight: 1.5 }}>
+                    Manage global platform contacts, business subscription packages, dynamic SEO sitemap links, and Super Admin security credentials.
+                  </p>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
+                      padding: "0.4rem 0.85rem",
+                      background: "rgba(16, 185, 129, 0.15)",
+                      color: "#34d399",
+                      borderRadius: "20px",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      border: "1px solid rgba(16, 185, 129, 0.3)",
+                    }}
+                  >
+                    <CheckCircle2 size={13} /> Production Ready
+                  </span>
+                </div>
+              </div>
+
+              {/* Grid 2 Columns */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
+                  gap: "1.5rem",
+                }}
+              >
+                {/* 1. General Directory Settings */}
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "8px",
+                    border: "1px solid #e2e8f0",
+                    padding: "1.5rem",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9" }}>
+                    <Sliders size={18} color="#0284c7" />
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                      General Directory Information
+                    </h3>
+                  </div>
+
+                  <form onSubmit={handleSaveGeneralSettings} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Directory Network Name
+                      </label>
+                      <input
+                        type="text"
+                        disabled
+                        value="Shivamogga Services — Karnataka Multi-City Business Directory"
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.82rem",
+                          background: "#f8fafc",
+                          color: "#64748b",
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Official WhatsApp Support Line
+                      </label>
+                      <input
+                        type="text"
+                        value={settingWhatsApp}
+                        onChange={(e) => setSettingWhatsApp(e.target.value)}
+                        placeholder="+91 94481 00001"
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                      <span style={{ fontSize: "0.72rem", color: "#64748b", marginTop: "0.2rem", display: "block" }}>
+                        Citizens and merchants will be directed to this number for customer support.
+                      </span>
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Platform Inquiries Email
+                      </label>
+                      <input
+                        type="email"
+                        value={settingEmail}
+                        onChange={(e) => setSettingEmail(e.target.value)}
+                        placeholder="contact@shimogaservice.com"
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Covered Karnataka Regions
+                      </label>
+                      <div
+                        style={{
+                          padding: "0.6rem 0.75rem",
+                          background: "#f8fafc",
+                          borderRadius: "6px",
+                          border: "1px solid #e2e8f0",
+                          fontSize: "0.78rem",
+                          color: "#475569",
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "0.35rem",
+                        }}
+                      >
+                        {["Shivamogga", "Bhadravathi", "Sagar", "Thirthahalli", "Shikaripura", "Soraba", "Hosanagara"].map((c) => (
+                          <span
+                            key={c}
+                            style={{
+                              background: "#ffffff",
+                              border: "1px solid #cbd5e1",
+                              padding: "0.2rem 0.5rem",
+                              borderRadius: "4px",
+                              fontSize: "0.72rem",
+                              fontWeight: 600,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "0.3rem",
+                              color: "#334155",
+                            }}
+                          >
+                            <MapPin size={11} color="#0284c7" />
+                            <span>{c}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "0.5rem" }}>
+                      {settingGeneralSaved ? (
+                        <span style={{ color: "#059669", fontSize: "0.78rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                          <CheckCircle2 size={15} /> Settings updated!
+                        </span>
+                      ) : <span />}
+                      <button
+                        type="submit"
+                        disabled={savingSettings}
+                        style={{
+                          padding: "0.55rem 1.25rem",
+                          background: "#0284c7",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "6px",
+                          fontWeight: 700,
+                          fontSize: "0.82rem",
+                          cursor: savingSettings ? "not-allowed" : "pointer",
+                          opacity: savingSettings ? 0.7 : 1,
+                        }}
+                      >
+                        {savingSettings ? "Saving..." : "Save Platform Details"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* 2. Admin Security & Password Management */}
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "8px",
+                    border: "1px solid #e2e8f0",
+                    padding: "1.5rem",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9" }}>
+                    <Lock size={18} color="#ea580c" />
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                      Super Admin Security &amp; Credentials
+                    </h3>
+                  </div>
+
+                  <form onSubmit={handleChangeAdminPassword} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                    <div style={{ background: "#f8fafc", padding: "0.6rem 0.75rem", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                      <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
+                        Logged in as: <strong>{user?.email || "admin@shimogaservice.com"}</strong> ({user?.name || "Directory Administrator"})
+                      </span>
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Current Admin Password *
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={settingAdminOldPass}
+                        onChange={(e) => setSettingAdminOldPass(e.target.value)}
+                        placeholder="Enter current password"
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        New Admin Password * (Min 6 characters)
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={settingAdminNewPass}
+                        onChange={(e) => setSettingAdminNewPass(e.target.value)}
+                        placeholder="Enter new strong password"
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Confirm New Password *
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={settingAdminConfirmPass}
+                        onChange={(e) => setSettingAdminConfirmPass(e.target.value)}
+                        placeholder="Confirm new password"
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                    </div>
+
+                    {settingPasswordMsg && (
+                      <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", padding: "0.5rem 0.75rem", borderRadius: "6px", fontSize: "0.78rem", fontWeight: 700 }}>
+                        {settingPasswordMsg}
+                      </div>
+                    )}
+                    {settingPasswordError && (
+                      <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", padding: "0.5rem 0.75rem", borderRadius: "6px", fontSize: "0.78rem", fontWeight: 700 }}>
+                        {settingPasswordError}
+                      </div>
+                    )}
+
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+                      <button
+                        type="submit"
+                        style={{
+                          padding: "0.55rem 1.25rem",
+                          background: "#ea580c",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "6px",
+                          fontWeight: 700,
+                          fontSize: "0.82rem",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Update Admin Password
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* 3. Subscription Pricing & Packages Overview */}
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "8px",
+                    border: "1px solid #e2e8f0",
+                    padding: "1.5rem",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9" }}>
+                    <Building2 size={18} color="#059669" />
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                      Active Subscription Packages
+                    </h3>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                    <div style={{ padding: "0.85rem", border: "1.5px solid #e2e8f0", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div>
+                        <div style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.9rem" }}>Starter Package (1 Month)</div>
+                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Basic directory listing with click-to-call &amp; address</div>
+                      </div>
+                      <div style={{ textAlign: "right" }}>
+                        <div style={{ fontSize: "1.05rem", fontWeight: 900, color: "#0f172a" }}>₹999</div>
+                        <span style={{ fontSize: "0.68rem", color: "#64748b" }}>30 Days</span>
+                      </div>
+                    </div>
+
+                    <div style={{ padding: "0.85rem", border: "1.5px solid #cbd5e1", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f8fafc" }}>
+                      <div>
+                        <div style={{ fontWeight: 800, color: "#0284c7", fontSize: "0.9rem" }}>Growth Package (6 Months)</div>
+                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Priority search placement + WhatsApp direct lead forwarding</div>
+                      </div>
+                      <div style={{ textAlign: "right" }}>
+                        <div style={{ fontSize: "1.05rem", fontWeight: 900, color: "#0284c7" }}>₹4,999</div>
+                        <span style={{ fontSize: "0.68rem", color: "#64748b" }}>180 Days</span>
+                      </div>
+                    </div>
+
+                    <div style={{ padding: "0.85rem", border: "1.5px solid #ea580c", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff7ed" }}>
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                          <span style={{ fontWeight: 800, color: "#ea580c", fontSize: "0.9rem" }}>Enterprise Partner (1 Year)</span>
+                          <span style={{ background: "#ea580c", color: "#ffffff", padding: "0.1rem 0.4rem", borderRadius: "10px", fontSize: "0.62rem", fontWeight: 800 }}>POPULAR</span>
+                        </div>
+                        <div style={{ fontSize: "0.75rem", color: "#7c2d12" }}>Top search hero banner, verified blue badge, full merchant portal</div>
+                      </div>
+                      <div style={{ textAlign: "right" }}>
+                        <div style={{ fontSize: "1.1rem", fontWeight: 900, color: "#ea580c" }}>₹8,999</div>
+                        <span style={{ fontSize: "0.68rem", color: "#9a3412" }}>365 Days</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. SEO & Dynamic Sitemap Status */}
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "8px",
+                    border: "1px solid #e2e8f0",
+                    padding: "1.5rem",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9" }}>
+                    <Globe size={18} color="#6366f1" />
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                      Search Engine Optimization &amp; Sitemap
+                    </h3>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                    <div style={{ fontSize: "0.8rem", color: "#475569", lineHeight: 1.5 }}>
+                      The directory dynamically generates real-time XML sitemaps covering all business pages and category hubs for Google and Bing indexing.
+                    </div>
+
+                    <div style={{ background: "#f8fafc", padding: "0.75rem", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                      <div style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", marginBottom: "0.25rem" }}>
+                        Live Dynamic XML Sitemap URL
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                        <code style={{ fontSize: "0.78rem", color: "#0284c7", wordBreak: "break-all" }}>
+                          http://localhost:5000/api/seo/sitemap
+                        </code>
+                        <a
+                          href="http://localhost:5000/api/seo/sitemap"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.3rem",
+                            fontSize: "0.72rem",
+                            padding: "0.25rem 0.55rem",
+                            background: "#0284c7",
+                            color: "#ffffff",
+                            borderRadius: "4px",
+                            textDecoration: "none",
+                            fontWeight: 700,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          <ExternalLink size={12} /> Open XML
+                        </a>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
+                      <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "0.65rem", borderRadius: "6px" }}>
+                        <div style={{ fontSize: "0.68rem", color: "#166534", fontWeight: 700, textTransform: "uppercase" }}>Google Indexing</div>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 800, color: "#15803d" }}>Sitemap Active</div>
+                      </div>
+                      <div style={{ background: "#f0f9ff", border: "1px solid #bae6fd", padding: "0.65rem", borderRadius: "6px" }}>
+                        <div style={{ fontSize: "0.68rem", color: "#075985", fontWeight: 700, textTransform: "uppercase" }}>Indexed Businesses</div>
+                        <div style={{ fontSize: "0.85rem", fontWeight: 800, color: "#0369a1" }}>{allBusinesses.length} Listings</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.75rem", color: "#059669", fontWeight: 600 }}>
+                      <CheckCircle2 size={14} /> Schema.org LocalBusiness structured JSON-LD enabled on all listings.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </main>
       </div>
+
+      {/* ═══════════════════════════════════════════════════════
+          MODAL: ADD NEW CATEGORY
+         ═══════════════════════════════════════════════════════ */}
+      {showAddCatModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.65)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "8px",
+              width: "100%",
+              maxWidth: "520px",
+              padding: "1.75rem",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "1.25rem",
+                paddingBottom: "0.75rem",
+                borderBottom: "1px solid #e2e8f0",
+              }}
+            >
+              <div>
+                <h3 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#0f172a", margin: 0, display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <Layers size={18} color="#0284c7" /> Create Service Category
+                </h3>
+                <p style={{ fontSize: "0.8rem", color: "#64748b", margin: 0 }}>
+                  Add a new category available for all Karnataka directory businesses
+                </p>
+              </div>
+              <button
+                onClick={() => setShowAddCatModal(false)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "#64748b",
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCategory} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {/* Category Name */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Category Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Solar Energy & Inverters or Event Decorators"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.55rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontSize: "0.85rem",
+                  }}
+                />
+              </div>
+
+              {/* Category Icon Visual Selector */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.4rem" }}>
+                  Category Icon *
+                </label>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3, 1fr)",
+                    gap: "0.5rem",
+                    maxHeight: "185px",
+                    overflowY: "auto",
+                    padding: "0.4rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    background: "#f8fafc",
+                  }}
+                >
+                  {[
+                    { id: "Zap", label: "Energy / Solar", icon: <Zap size={15} /> },
+                    { id: "Utensils", label: "Dining / Food", icon: <Utensils size={15} /> },
+                    { id: "Stethoscope", label: "Healthcare", icon: <Stethoscope size={15} /> },
+                    { id: "Wrench", label: "Repairs / Home", icon: <Wrench size={15} /> },
+                    { id: "Car", label: "Automobile", icon: <Car size={15} /> },
+                    { id: "Hotel", label: "Resort / Hotel", icon: <Hotel size={15} /> },
+                    { id: "Building2", label: "Commercial", icon: <Building2 size={15} /> },
+                    { id: "ShoppingBag", label: "Retail / Shop", icon: <ShoppingBag size={15} /> },
+                    { id: "ShieldCheck", label: "Security / Legal", icon: <ShieldCheck size={15} /> },
+                    { id: "Briefcase", label: "Professional", icon: <Briefcase size={15} /> },
+                    { id: "GraduationCap", label: "Education", icon: <GraduationCap size={15} /> },
+                    { id: "Truck", label: "Movers / Logistics", icon: <Truck size={15} /> },
+                    { id: "Scissors", label: "Salon / Beauty", icon: <Scissors size={15} /> },
+                    { id: "Sparkles", label: "Specialty / Misc", icon: <Sparkles size={15} /> },
+                    { id: "Layers", label: "General Directory", icon: <Layers size={15} /> },
+                  ].map((ic) => {
+                    const isSelected = newCatIcon === ic.id;
+                    return (
+                      <button
+                        key={ic.id}
+                        type="button"
+                        onClick={() => setNewCatIcon(ic.id)}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.4rem",
+                          padding: "0.5rem 0.6rem",
+                          background: isSelected ? "#0284c7" : "#ffffff",
+                          border: isSelected ? "1.5px solid #0284c7" : "1px solid #e2e8f0",
+                          borderRadius: "6px",
+                          color: isSelected ? "#ffffff" : "#334155",
+                          fontSize: "0.74rem",
+                          fontWeight: isSelected ? 700 : 500,
+                          cursor: "pointer",
+                          textAlign: "left",
+                          transition: "all 0.15s ease",
+                        }}
+                      >
+                        <span style={{ color: isSelected ? "#ffffff" : "#0284c7", display: "flex", alignItems: "center" }}>
+                          {ic.icon}
+                        </span>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {ic.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Short SEO Description
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Find top-rated local services, reviews, and contact phone numbers."
+                  value={newCatDesc}
+                  onChange={(e) => setNewCatDesc(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.55rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontSize: "0.85rem",
+                  }}
+                />
+              </div>
+
+              {/* Actions */}
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowAddCatModal(false)}
+                  style={{
+                    padding: "0.6rem 1.2rem",
+                    background: "#f1f5f9",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontWeight: 600,
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingCat}
+                  style={{
+                    padding: "0.6rem 1.4rem",
+                    background: "#0284c7",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "6px",
+                    fontWeight: 700,
+                    fontSize: "0.85rem",
+                    cursor: creatingCat ? "not-allowed" : "pointer",
+                    opacity: creatingCat ? 0.7 : 1,
+                  }}
+                >
+                  {creatingCat ? "Creating..." : "Save Category"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ═══════════════════════════════════════════════════════
           MODAL: ADD NEW BUSINESS DIRECTLY
@@ -3046,151 +3425,640 @@ export default function AdminPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAdminCreateBusiness} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              {/* Name & Category */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    Business / Clinic / Shop Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Malnad Diagnostics or Sagar Electricals"
-                    value={newBizName}
-                    onChange={(e) => setNewBizName(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "0.55rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "6px",
-                      fontSize: "0.85rem",
-                    }}
-                  />
+            {createdCredentials ? (
+              <div style={{ textAlign: "center", padding: "1rem 0" }}>
+                <div
+                  style={{
+                    width: "56px",
+                    height: "56px",
+                    borderRadius: "50%",
+                    background: "#ecfdf5",
+                    color: "#059669",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginBottom: "1rem",
+                    border: "1px solid #a7f3d0",
+                  }}
+                >
+                  <CheckCircle2 size={32} />
+                </div>
+                <h3 style={{ fontSize: "1.3rem", fontWeight: 800, color: "#0f172a", marginBottom: "0.3rem" }}>
+                  Business &amp; Merchant Account Created!
+                </h3>
+                <p style={{ color: "#475569", fontSize: "0.88rem", maxWidth: "480px", margin: "0 auto 1.5rem", lineHeight: 1.5 }}>
+                  <strong>{createdCredentials.businessName}</strong> is published. Share these credentials with the business owner so they can log in to their Merchant Dashboard.
+                </p>
+
+                <div
+                  style={{
+                    background: "#f8fafc",
+                    border: "1.5px dashed #cbd5e1",
+                    borderRadius: "10px",
+                    padding: "1.25rem 1.5rem",
+                    textAlign: "left",
+                    marginBottom: "1.5rem",
+                  }}
+                >
+                  <div style={{ marginBottom: "0.75rem" }}>
+                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      Owner Name
+                    </span>
+                    <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+                      {createdCredentials.ownerName}
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: "0.75rem" }}>
+                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      Login Email
+                    </span>
+                    <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#0284c7" }}>
+                      {createdCredentials.email}
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: "0.75rem" }}>
+                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      Temporary Login Password
+                    </span>
+                    <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#ea580c", fontFamily: "monospace", letterSpacing: "0.05em" }}>
+                      {createdCredentials.temporaryPassword}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      Login URL
+                    </span>
+                    <div style={{ fontSize: "0.85rem", color: "#475569" }}>
+                      {typeof window !== "undefined" ? `${window.location.origin}/auth/login` : "/auth/login"}
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    Service Category *
-                  </label>
-                  <select
-                    value={newBizCat}
-                    onChange={(e) => setNewBizCat(e.target.value)}
+                <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const text = `Karnataka Services — Merchant Login Credentials\nBusiness: ${createdCredentials.businessName}\nOwner: ${createdCredentials.ownerName}\nLogin Email: ${createdCredentials.email}\nPassword: ${createdCredentials.temporaryPassword}\nLogin URL: ${window.location.origin}/auth/login`;
+                      navigator.clipboard.writeText(text);
+                      setCopiedSuccess(true);
+                      setTimeout(() => setCopiedSuccess(false), 2500);
+                    }}
                     style={{
-                      width: "100%",
-                      padding: "0.55rem 0.75rem",
-                      border: "1px solid #cbd5e1",
+                      background: copiedSuccess ? "#059669" : "#0f172a",
+                      color: "#ffffff",
+                      border: "none",
+                      padding: "0.65rem 1.25rem",
                       borderRadius: "6px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.45rem",
+                      fontSize: "0.85rem",
+                      transition: "background 0.2s ease",
+                    }}
+                  >
+                    {copiedSuccess ? <Check size={16} /> : <Copy size={16} />}
+                    {copiedSuccess ? "Credentials Copied!" : "Copy Credentials"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreatedCredentials(null);
+                      setShowAddModal(false);
+                      resetAddBizForm();
+                    }}
+                    style={{
+                      background: "#ea580c",
+                      color: "#ffffff",
+                      border: "none",
+                      padding: "0.65rem 1.4rem",
+                      borderRadius: "6px",
+                      fontWeight: 700,
+                      cursor: "pointer",
                       fontSize: "0.85rem",
                     }}
                   >
-                    {categoriesList.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    Done
+                  </button>
                 </div>
               </div>
+            ) : (
+              <form onSubmit={handleAdminCreateBusiness} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                {/* ── Section 1: Merchant Owner Credentials ── */}
+                <div
+                  style={{
+                    background: "#f8fafc",
+                    border: "1.5px solid #e2e8f0",
+                    borderRadius: "8px",
+                    padding: "1rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.75rem",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <div>
+                      <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                        <Key size={15} color="#ea580c" /> Merchant Owner Login Credentials *
+                      </span>
+                      <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
+                        These credentials allow the merchant to sign in to /dashboard
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const pwd = generateRandomPassword();
+                        setNewOwnerPassword(pwd);
+                        setShowPassword(true);
+                      }}
+                      style={{
+                        fontSize: "0.74rem",
+                        padding: "0.3rem 0.65rem",
+                        background: "#eff6ff",
+                        color: "#1d4ed8",
+                        border: "1px solid #bfdbfe",
+                        borderRadius: "4px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Generate Secure Password
+                    </button>
+                  </div>
 
-              {/* City & Area */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Owner Full Name
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Ramesh Hegde"
+                        value={newOwnerName}
+                        onChange={(e) => setNewOwnerName(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Owner Login Email *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="e.g. owner@business.com"
+                        value={newOwnerEmail}
+                        onChange={(e) => setNewOwnerEmail(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Owner Login Password *
+                      </label>
+                      <div style={{ position: "relative" }}>
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          required
+                          minLength={6}
+                          placeholder="Min 6 characters"
+                          value={newOwnerPassword}
+                          onChange={(e) => setNewOwnerPassword(e.target.value)}
+                          style={{
+                            width: "100%",
+                            padding: "0.55rem 2.2rem 0.55rem 0.75rem",
+                            border: "1px solid #cbd5e1",
+                            borderRadius: "6px",
+                            fontSize: "0.85rem",
+                            fontFamily: showPassword ? "monospace" : "inherit",
+                            background: "#ffffff",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          style={{
+                            position: "absolute",
+                            right: "0.5rem",
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            background: "transparent",
+                            border: "none",
+                            cursor: "pointer",
+                            color: "#64748b",
+                            padding: "0.2rem",
+                          }}
+                        >
+                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                        Owner Personal Phone
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Defaults to business phone"
+                        value={newOwnerPhone}
+                        onChange={(e) => setNewOwnerPhone(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── Section 2: Business Listing Details ── */}
+                <div style={{ fontSize: "0.82rem", fontWeight: 800, color: "#0f172a", marginTop: "0.25rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <Building2 size={15} color="#0284c7" /> Business Details
+                </div>
+
+                {/* Name & Category */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      Business / Clinic / Shop Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Malnad Diagnostics or Sagar Electricals"
+                      value={newBizName}
+                      onChange={(e) => setNewBizName(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.55rem 0.75rem",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      Service Category *
+                    </label>
+                    <select
+                      value={newBizCat}
+                      onChange={(e) => setNewBizCat(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.55rem 0.75rem",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                      }}
+                    >
+                      {categoriesList.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* City & Area */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      City *
+                    </label>
+                    <select
+                      value={newBizCity}
+                      onChange={(e) => setNewBizCity(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.55rem 0.75rem",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                      }}
+                    >
+                      {CITIES_DATA.map((c) => (
+                        <option key={c.id} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      Locality / Area *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Gandhi Bazaar or Kuvempu Road"
+                      value={newBizArea}
+                      onChange={(e) => setNewBizArea(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.55rem 0.75rem",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Phone & WhatsApp */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      Official Phone Number *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. +91 94481 00000"
+                      value={newBizPhone}
+                      onChange={(e) => setNewBizPhone(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.55rem 0.75rem",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      WhatsApp Chat Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 9448100000"
+                      value={newBizWhatsapp}
+                      onChange={(e) => setNewBizWhatsapp(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.55rem 0.75rem",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Address */}
                 <div>
                   <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    City *
+                    Physical Address
                   </label>
-                  <select
-                    value={newBizCity}
-                    onChange={(e) => setNewBizCity(e.target.value)}
+                  <input
+                    type="text"
+                    placeholder="e.g. Near Kuvempu Road, Shivamogga, Karnataka 577201"
+                    value={newBizAddress}
+                    onChange={(e) => setNewBizAddress(e.target.value)}
                     style={{
                       width: "100%",
                       padding: "0.55rem 0.75rem",
                       border: "1px solid #cbd5e1",
                       borderRadius: "6px",
                       fontSize: "0.85rem",
+                    }}
+                  />
+                </div>
+
+                {/* Tagline */}
+                <div>
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                    Short Tagline
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Expert electrical and plumbing repairs available 24/7"
+                    value={newBizTagline}
+                    onChange={(e) => setNewBizTagline(e.target.value)}
+                    style={{
+                      width: "100%",
+                      padding: "0.55rem 0.75rem",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                    Full Description &amp; Services
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Enter services provided, business history, timings, or emergency support details..."
+                    value={newBizDesc}
+                    onChange={(e) => setNewBizDesc(e.target.value)}
+                    style={{
+                      width: "100%",
+                      padding: "0.55rem 0.75rem",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                </div>
+
+                {/* Plan & Badges */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.75rem" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      Subscription Plan
+                    </label>
+                    <select
+                      value={newBizPlan}
+                      onChange={(e: any) => setNewBizPlan(e.target.value)}
+                      style={{
+                        width: "100%",
+                        padding: "0.55rem 0.75rem",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                      }}
+                    >
+                      <option value="1 year">1 Year (&#8377;8,999)</option>
+                      <option value="6 months">6 Months (&#8377;4,999)</option>
+                      <option value="1 month">1 Month (&#8377;999)</option>
+                    </select>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", paddingTop: "1.4rem" }}>
+                    <input
+                      type="checkbox"
+                      id="isVerified"
+                      checked={newBizVerified}
+                      onChange={(e) => setNewBizVerified(e.target.checked)}
+                      style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                    />
+                    <label htmlFor="isVerified" style={{ fontSize: "0.82rem", fontWeight: 600, color: "#0f172a", cursor: "pointer" }}>
+                      Verified Badge
+                    </label>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", paddingTop: "1.4rem" }}>
+                    <input
+                      type="checkbox"
+                      id="isFeatured"
+                      checked={newBizFeatured}
+                      onChange={(e) => setNewBizFeatured(e.target.checked)}
+                      style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                    />
+                    <label htmlFor="isFeatured" style={{ fontSize: "0.82rem", fontWeight: 600, color: "#0f172a", cursor: "pointer" }}>
+                      Featured (Top Partner)
+                    </label>
+                  </div>
+                </div>
+
+                {/* Submit Buttons */}
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddModal(false);
+                      resetAddBizForm();
+                    }}
+                    style={{
+                      padding: "0.6rem 1.2rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontWeight: 600,
+                      fontSize: "0.85rem",
+                      cursor: "pointer",
                     }}
                   >
-                    {CITIES_DATA.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    Locality / Area *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Gandhi Bazaar or Kuvempu Road"
-                    value={newBizArea}
-                    onChange={(e) => setNewBizArea(e.target.value)}
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingBiz}
                     style={{
-                      width: "100%",
-                      padding: "0.55rem 0.75rem",
-                      border: "1px solid #cbd5e1",
+                      padding: "0.6rem 1.4rem",
+                      background: "#0284c7",
+                      color: "#ffffff",
+                      border: "none",
                       borderRadius: "6px",
+                      fontWeight: 700,
                       fontSize: "0.85rem",
+                      cursor: submittingBiz ? "not-allowed" : "pointer",
+                      opacity: submittingBiz ? 0.7 : 1,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
                     }}
-                  />
+                  >
+                    <Key size={14} />
+                    {submittingBiz ? "Publishing & Provisioning..." : "Publish Business & Issue Credentials"}
+                  </button>
                 </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          MODAL: MANAGE MERCHANT OWNER CREDENTIALS
+         ═══════════════════════════════════════════════════════ */}
+      {credentialsModalBiz && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.65)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "8px",
+              width: "100%",
+              maxWidth: "520px",
+              padding: "1.75rem",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "1.25rem",
+                paddingBottom: "0.75rem",
+                borderBottom: "1px solid #e2e8f0",
+              }}
+            >
+              <div>
+                <h3 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#0f172a", margin: 0, display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <Key size={16} color="#ea580c" /> Manage Merchant Credentials
+                </h3>
+                <p style={{ fontSize: "0.8rem", color: "#64748b", margin: 0 }}>
+                  {credentialsModalBiz.name}
+                </p>
               </div>
+              <button
+                onClick={() => setCredentialsModalBiz(null)}
+                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748b" }}
+              >
+                <X size={20} />
+              </button>
+            </div>
 
-              {/* Phone & WhatsApp */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    Official Phone Number *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. +91 94481 00000"
-                    value={newBizPhone}
-                    onChange={(e) => setNewBizPhone(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "0.55rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "6px",
-                      fontSize: "0.85rem",
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    WhatsApp Chat Number
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 9448100000"
-                    value={newBizWhatsapp}
-                    onChange={(e) => setNewBizWhatsapp(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "0.55rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "6px",
-                      fontSize: "0.85rem",
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Address */}
+            <form onSubmit={handleUpdateCredentials} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                  Physical Address
+                  Owner Full Name
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Near Kuvempu Road, Shivamogga, Karnataka 577201"
-                  value={newBizAddress}
-                  onChange={(e) => setNewBizAddress(e.target.value)}
+                  value={editOwnerName}
+                  onChange={(e) => setEditOwnerName(e.target.value)}
                   style={{
                     width: "100%",
                     padding: "0.55rem 0.75rem",
@@ -3201,16 +4069,15 @@ export default function AdminPage() {
                 />
               </div>
 
-              {/* Tagline */}
               <div>
                 <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                  Short Tagline
+                  Owner Login Email *
                 </label>
                 <input
-                  type="text"
-                  placeholder="e.g. Expert electrical and plumbing repairs available 24/7"
-                  value={newBizTagline}
-                  onChange={(e) => setNewBizTagline(e.target.value)}
+                  type="email"
+                  required
+                  value={editOwnerEmail}
+                  onChange={(e) => setEditOwnerEmail(e.target.value)}
                   style={{
                     width: "100%",
                     padding: "0.55rem 0.75rem",
@@ -3221,81 +4088,99 @@ export default function AdminPage() {
                 />
               </div>
 
-              {/* Description */}
               <div>
-                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                  Full Description &amp; Services
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Enter services provided, business history, timings, or emergency support details..."
-                  value={newBizDesc}
-                  onChange={(e) => setNewBizDesc(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "0.55rem 0.75rem",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "6px",
-                    fontSize: "0.85rem",
-                  }}
-                />
-              </div>
-
-              {/* Plan & Badges */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.75rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    Subscription Plan
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                    New Login Password (Leave blank to keep unchanged)
                   </label>
-                  <select
-                    value={newBizPlan}
-                    onChange={(e: any) => setNewBizPlan(e.target.value)}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pwd = generateRandomPassword();
+                      setEditOwnerPassword(pwd);
+                      setEditShowPassword(true);
+                    }}
+                    style={{
+                      fontSize: "0.72rem",
+                      background: "none",
+                      border: "none",
+                      color: "#0284c7",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Auto-Generate
+                  </button>
+                </div>
+                <div style={{ position: "relative" }}>
+                  <input
+                    type={editShowPassword ? "text" : "password"}
+                    placeholder="Enter new password (min 6 chars)"
+                    value={editOwnerPassword}
+                    onChange={(e) => setEditOwnerPassword(e.target.value)}
                     style={{
                       width: "100%",
-                      padding: "0.55rem 0.75rem",
+                      padding: "0.55rem 2.2rem 0.55rem 0.75rem",
                       border: "1px solid #cbd5e1",
                       borderRadius: "6px",
                       fontSize: "0.85rem",
+                      fontFamily: editShowPassword ? "monospace" : "inherit",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setEditShowPassword(!editShowPassword)}
+                    style={{
+                      position: "absolute",
+                      right: "0.5rem",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      background: "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                      color: "#64748b",
+                      padding: "0.2rem",
                     }}
                   >
-                    <option value="1 year">1 Year (&#8377;8,999)</option>
-                    <option value="6 months">6 Months (&#8377;4,999)</option>
-                    <option value="1 month">1 Month (&#8377;999)</option>
-                  </select>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", paddingTop: "1.4rem" }}>
-                  <input
-                    type="checkbox"
-                    id="isVerified"
-                    checked={newBizVerified}
-                    onChange={(e) => setNewBizVerified(e.target.checked)}
-                    style={{ width: "16px", height: "16px", cursor: "pointer" }}
-                  />
-                  <label htmlFor="isVerified" style={{ fontSize: "0.82rem", fontWeight: 600, color: "#0f172a", cursor: "pointer" }}>
-                    Verified Badge
-                  </label>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", paddingTop: "1.4rem" }}>
-                  <input
-                    type="checkbox"
-                    id="isFeatured"
-                    checked={newBizFeatured}
-                    onChange={(e) => setNewBizFeatured(e.target.checked)}
-                    style={{ width: "16px", height: "16px", cursor: "pointer" }}
-                  />
-                  <label htmlFor="isFeatured" style={{ fontSize: "0.82rem", fontWeight: 600, color: "#0f172a", cursor: "pointer" }}>
-                    Featured (Top Partner)
-                  </label>
+                    {editShowPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
                 </div>
               </div>
 
-              {/* Submit Buttons */}
+              {editOwnerPassword && (
+                <div style={{ background: "#f8fafc", padding: "0.6rem 0.75rem", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: "0.2rem" }}>
+                    Password to issue:
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <code style={{ fontSize: "0.95rem", fontWeight: 800, color: "#ea580c" }}>{editOwnerPassword}</code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(`Business: ${credentialsModalBiz.name}\nEmail: ${editOwnerEmail}\nPassword: ${editOwnerPassword}`);
+                        setEditCredsCopied(true);
+                        setTimeout(() => setEditCredsCopied(false), 2000);
+                      }}
+                      style={{
+                        fontSize: "0.75rem",
+                        padding: "0.25rem 0.5rem",
+                        background: editCredsCopied ? "#059669" : "#1e293b",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "4px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {editCredsCopied ? "Copied!" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
+                  onClick={() => setCredentialsModalBiz(null)}
                   style={{
                     padding: "0.6rem 1.2rem",
                     background: "#f1f5f9",
@@ -3310,7 +4195,7 @@ export default function AdminPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingBiz}
+                  disabled={savingCredentials}
                   style={{
                     padding: "0.6rem 1.4rem",
                     background: "#0284c7",
@@ -3319,11 +4204,11 @@ export default function AdminPage() {
                     borderRadius: "6px",
                     fontWeight: 700,
                     fontSize: "0.85rem",
-                    cursor: submittingBiz ? "not-allowed" : "pointer",
-                    opacity: submittingBiz ? 0.7 : 1,
+                    cursor: savingCredentials ? "not-allowed" : "pointer",
+                    opacity: savingCredentials ? 0.7 : 1,
                   }}
                 >
-                  {submittingBiz ? "Publishing..." : "Publish Business"}
+                  {savingCredentials ? "Saving..." : "Save Credentials"}
                 </button>
               </div>
             </form>

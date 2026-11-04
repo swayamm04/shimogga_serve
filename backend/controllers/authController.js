@@ -91,15 +91,32 @@ exports.register = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email is already registered' });
     }
 
-    // Create user
-    const userRole = role === 'business' ? 'business' : 'user';
+    // Role-Based Access Control: Admin and Business accounts cannot be self-registered publicly
+    if (role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Administrator registration is restricted.',
+      });
+    }
+
+    if (role === 'business') {
+      return res.status(403).json({
+        success: false,
+        message: 'Business listings are created and verified by directory administrators. Please contact directory support on WhatsApp or request admin onboarding.',
+      });
+    }
+
+    // Create verified citizen / user account
     const user = await User.create({
       name,
       email: email.toLowerCase(),
       password,
       phone: phone || '',
-      role: userRole,
+      role: 'user',
     });
+
+    sendTokenResponse(user, null, 201, res);
+    return;
 
     let business = null;
 

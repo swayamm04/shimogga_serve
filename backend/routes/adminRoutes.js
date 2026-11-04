@@ -5,6 +5,7 @@ const {
   getAdminBusinesses,
   createBusinessAdmin,
   updateBusinessAdmin,
+  updateBusinessCredentialsAdmin,
   deleteBusinessAdmin,
   getUsersAdmin,
   createCategory,
@@ -22,6 +23,7 @@ router.get('/dashboard', getDashboardStats);
 router.get('/businesses', getAdminBusinesses);
 router.post('/businesses', createBusinessAdmin);
 router.put('/businesses/:id', updateBusinessAdmin);
+router.put('/businesses/:id/credentials', updateBusinessCredentialsAdmin);
 router.delete('/businesses/:id', deleteBusinessAdmin);
 router.get('/users', getUsersAdmin);
 router.get('/leads', getLeadsAdmin);

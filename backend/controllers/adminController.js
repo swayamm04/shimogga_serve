@@ -109,7 +109,7 @@ exports.getDashboardStats = async (req, res) => {
 // @access  Private (Role: 'admin')
 exports.getAdminBusinesses = async (req, res) => {
   try {
-    const { status, subscriptionStatus, search, page = 1, limit = 20 } = req.query;
+    const { status, subscriptionStatus, search, city, category, page = 1, limit = 50 } = req.query;
     const query = {};
 
     if (status && status !== 'all') {
@@ -118,13 +118,23 @@ exports.getAdminBusinesses = async (req, res) => {
     if (subscriptionStatus && subscriptionStatus !== 'all') {
       query['subscription.status'] = subscriptionStatus;
     }
+    if (city && city !== 'all') {
+      query['location.city'] = new RegExp(`^${city}$`, 'i');
+    }
+    if (category && category !== 'all') {
+      if (category.match(/^[0-9a-fA-F]{24}$/)) {
+        query.category = category;
+      } else {
+        query.categorySlug = category;
+      }
+    }
     if (search) {
       const regex = new RegExp(search, 'i');
       query.$or = [{ name: regex }, { 'contact.phone': regex }, { 'contact.email': regex }];
     }
 
     const pageNum = parseInt(page, 10) || 1;
-    const limitNum = parseInt(limit, 10) || 20;
+    const limitNum = parseInt(limit, 10) || 50;
     const skip = (pageNum - 1) * limitNum;
 
     const total = await Business.countDocuments(query);
@@ -259,7 +269,7 @@ exports.deleteCategory = async (req, res) => {
   }
 };
 
-// @desc    Create Business Directly (Admin Only)
+// @desc    Create Business Directly (Admin Only) with Credentials and Details
 // @route   POST /api/admin/businesses
 // @access  Private (Role: 'admin')
 exports.createBusinessAdmin = async (req, res) => {
@@ -281,10 +291,60 @@ exports.createBusinessAdmin = async (req, res) => {
       amount,
       isFeatured = true,
       isVerified = true,
+      // Credentials for the business owner
+      ownerName,
+      ownerEmail,
+      ownerPassword,
+      ownerPhone,
     } = req.body;
 
-    if (!name || !phone) {
-      return res.status(400).json({ success: false, message: 'Business name and phone are required' });
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'Business name is required' });
+    }
+    if (!phone || !phone.trim()) {
+      return res.status(400).json({ success: false, message: 'Business contact phone is required' });
+    }
+    if (!ownerEmail || !ownerEmail.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Owner login email credential is required to create a business',
+      });
+    }
+    if (!ownerPassword || ownerPassword.trim().length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Owner login password credential is required (minimum 6 characters)',
+      });
+    }
+
+    const cleanEmail = ownerEmail.toLowerCase().trim();
+
+    // Check if user already exists
+    let ownerUser = await User.findOne({ email: cleanEmail });
+    if (ownerUser) {
+      // Check if this user already owns a business
+      const existingBiz = await Business.findOne({ owner: ownerUser._id });
+      if (existingBiz) {
+        return res.status(400).json({
+          success: false,
+          message: `The login email "${cleanEmail}" is already assigned to "${existingBiz.name}". Please provide a unique owner login email.`,
+        });
+      }
+      // Update their role to 'business' and update password
+      ownerUser.role = 'business';
+      ownerUser.password = ownerPassword.trim();
+      if (ownerName && ownerName.trim()) ownerUser.name = ownerName.trim();
+      if (ownerPhone || phone) ownerUser.phone = ownerPhone || phone;
+      await ownerUser.save();
+    } else {
+      // Create new owner user with 'business' role
+      ownerUser = await User.create({
+        name: (ownerName && ownerName.trim()) || name.trim(),
+        email: cleanEmail,
+        password: ownerPassword.trim(),
+        phone: ownerPhone || phone || '',
+        role: 'business',
+      });
     }
 
     // Generate unique slug
@@ -326,8 +386,8 @@ exports.createBusinessAdmin = async (req, res) => {
     }
 
     const business = await Business.create({
-      owner: req.user._id,
-      name,
+      owner: ownerUser._id,
+      name: name.trim(),
       slug,
       tagline: tagline || '',
       description: description || '',
@@ -335,9 +395,9 @@ exports.createBusinessAdmin = async (req, res) => {
       categoryName: catDoc ? catDoc.name : categoryName || 'Local Business',
       categorySlug: catDoc ? catDoc.slug : 'local-business',
       contact: {
-        phone,
-        whatsapp: whatsapp || phone,
-        email: email || '',
+        phone: phone.trim(),
+        whatsapp: whatsapp || phone.trim(),
+        email: email || cleanEmail,
         website: website || '',
       },
       location: {
@@ -361,14 +421,88 @@ exports.createBusinessAdmin = async (req, res) => {
       priorityScore: isFeatured ? 100 : 70,
     });
 
+    const populatedBusiness = await Business.findById(business._id)
+      .populate('category', 'name slug icon emoji')
+      .populate('owner', 'name email phone role');
+
     res.status(201).json({
       success: true,
-      message: 'Business created successfully by admin',
-      data: business,
+      message: `Business "${business.name}" created successfully with merchant credentials.`,
+      data: populatedBusiness,
+      ownerCredentials: {
+        name: ownerUser.name,
+        email: ownerUser.email,
+        temporaryPassword: ownerPassword.trim(),
+        role: 'business',
+      },
     });
   } catch (err) {
     console.error('Admin create business error:', err);
     res.status(500).json({ success: false, message: err.message || 'Server error creating business' });
+  }
+};
+
+// @desc    Update / Reset Business Owner Credentials (Admin Only)
+// @route   PUT /api/admin/businesses/:id/credentials
+// @access  Private (Role: 'admin')
+exports.updateBusinessCredentialsAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { ownerName, ownerEmail, newPassword, ownerPhone } = req.body;
+
+    const business = await Business.findById(id).populate('owner');
+    if (!business) {
+      return res.status(404).json({ success: false, message: 'Business not found' });
+    }
+
+    let ownerUser = business.owner;
+
+    if (!ownerUser) {
+      // If no owner was linked, create new owner user
+      if (!ownerEmail || !newPassword) {
+        return res.status(400).json({ success: false, message: 'Owner email and password are required to create credentials' });
+      }
+      ownerUser = await User.create({
+        name: ownerName || business.name,
+        email: ownerEmail.toLowerCase().trim(),
+        password: newPassword.trim(),
+        phone: ownerPhone || business.contact.phone,
+        role: 'business',
+      });
+      business.owner = ownerUser._id;
+      await business.save();
+    } else {
+      if (ownerName && ownerName.trim()) ownerUser.name = ownerName.trim();
+      if (ownerPhone !== undefined) ownerUser.phone = ownerPhone;
+      if (ownerEmail && ownerEmail.toLowerCase().trim() !== ownerUser.email) {
+        const cleanEmail = ownerEmail.toLowerCase().trim();
+        const existing = await User.findOne({ email: cleanEmail });
+        if (existing && existing._id.toString() !== ownerUser._id.toString()) {
+          return res.status(400).json({ success: false, message: 'Email is already used by another account' });
+        }
+        ownerUser.email = cleanEmail;
+      }
+      if (newPassword && newPassword.trim().length >= 6) {
+        ownerUser.password = newPassword.trim();
+      }
+      ownerUser.role = 'business';
+      await ownerUser.save();
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Owner credentials updated successfully',
+      owner: {
+        id: ownerUser._id,
+        name: ownerUser.name,
+        email: ownerUser.email,
+        phone: ownerUser.phone,
+        role: ownerUser.role,
+      },
+    });
+  } catch (err) {
+    console.error('Update credentials error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error updating credentials' });
   }
 };
 
@@ -399,6 +533,77 @@ exports.getActivityLogsAdmin = async (req, res) => {
     res.status(200).json({ success: true, count: logs.length, data: logs });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error fetching activity logs' });
+  }
+};
+
+// @desc    Create a Category (Admin)
+// @route   POST /api/admin/categories
+// @access  Private (Role: 'admin')
+exports.createCategory = async (req, res) => {
+  try {
+    const { name, icon, emoji, description, order } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'Category name is required' });
+    }
+
+    const cleanName = name.trim();
+    let slug = cleanName
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/[\s_-]+/g, '-');
+
+    const existingCat = await Category.findOne({
+      $or: [{ name: new RegExp(`^${cleanName}$`, 'i') }, { slug }],
+    });
+    if (existingCat) {
+      return res.status(400).json({ success: false, message: `Category "${cleanName}" already exists` });
+    }
+
+    const category = await Category.create({
+      name: cleanName,
+      slug,
+      icon: icon || 'Layers',
+      emoji: emoji || '',
+      description: description || '',
+      order: order !== undefined ? Number(order) : 0,
+      isActive: true,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Category "${category.name}" created successfully`,
+      data: category,
+    });
+  } catch (err) {
+    console.error('Create category error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error creating category' });
+  }
+};
+
+// @desc    Delete a Category (Admin)
+// @route   DELETE /api/admin/categories/:id
+// @access  Private (Role: 'admin')
+exports.deleteCategory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const category = await Category.findById(id);
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+
+    const businessCount = await Business.countDocuments({ category: id });
+    if (businessCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot delete category: ${businessCount} business(es) are currently assigned to it. Please reassign them first.`,
+      });
+    }
+
+    await Category.findByIdAndDelete(id);
+    res.status(200).json({ success: true, message: 'Category removed successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error deleting category' });
   }
 };
 

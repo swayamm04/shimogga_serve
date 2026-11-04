@@ -23,6 +23,7 @@ import {
   Quote,
   Home,
   LayoutGrid,
+  Plus,
 } from "lucide-react";
 import CategoriesMegaMenu from "@/components/CategoriesMegaMenu";
 
@@ -33,10 +34,6 @@ export default function Navbar() {
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const { user, logout } = useAuth();
   const { selectedCity, setSelectedCity, cities } = useCity();
-
-  if (pathname?.startsWith("/admin")) {
-    return null;
-  }
 
   const toggleMegaMenu = () => {
     setMegaMenuOpen((prev) => !prev);
@@ -74,6 +71,10 @@ export default function Navbar() {
   }, [quotes.length]);
 
   const whatsAppListingHref = getWhatsAppListingUrl(selectedCity);
+
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <>
@@ -229,6 +230,41 @@ export default function Navbar() {
 
             {user ? (
               <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                {user.role === "admin" ? (
+                  <Link
+                    href="/admin"
+                    className="btn-primary"
+                    style={{
+                      padding: "0.45rem 0.85rem",
+                      fontSize: "0.85rem",
+                      textDecoration: "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                    }}
+                    title="Add and provision business listing"
+                  >
+                    <Plus size={15} /> Add Business
+                  </Link>
+                ) : (
+                  <a
+                    href={whatsAppListingHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary"
+                    style={{
+                      padding: "0.45rem 0.85rem",
+                      fontSize: "0.85rem",
+                      textDecoration: "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                    }}
+                    title="Connect via WhatsApp to request business listing"
+                  >
+                    <MessageCircle size={15} /> + Add Business
+                  </a>
+                )}
                 <Link
                   href="/profile"
                   className="btn-secondary"

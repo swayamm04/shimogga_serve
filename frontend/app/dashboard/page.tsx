@@ -144,17 +144,48 @@ export default function BusinessOwnerDashboardPage() {
 
   if (!businessData) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: "5rem", textAlign: "center" }}>
-        <h2 style={{ fontSize: "1.8rem", color: "#0f172a" }}>No Business Profile Linked</h2>
-        <p style={{ color: "#64748b", margin: "0.5rem 0 1.5rem" }}>
-          You are logged in as a general user. Register your business to start tracking customer visits.
-        </p>
-        <Link
-          href="/auth/register-business"
-          style={{ background: "#FF6B00", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "10px", fontWeight: 700, textDecoration: "none" }}
-        >
-          Register Your Business Now
-        </Link>
+      <div style={{ minHeight: "85vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "2rem 1.5rem", textAlign: "center" }}>
+        <div style={{ maxWidth: "540px", background: "#ffffff", padding: "2.5rem 2rem", borderRadius: "12px", border: "1px solid #e2e8f0", boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)" }}>
+          <div style={{ width: "52px", height: "52px", borderRadius: "50%", background: "#fff7ed", color: "#ea580c", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: "1rem" }}>
+            <AlertTriangle size={28} />
+          </div>
+          <h2 style={{ fontSize: "1.5rem", fontWeight: 800, color: "#0f172a", marginBottom: "0.5rem" }}>
+            {user?.role === "admin" ? "Platform Administrator Mode" : "Merchant Account Required"}
+          </h2>
+          <p style={{ color: "#64748b", fontSize: "0.92rem", lineHeight: 1.6, marginBottom: "1.75rem" }}>
+            {user?.role === "admin"
+              ? "You are logged in as a Platform Administrator. To manage directory listings, verified categories, and provision merchant credentials, visit the Admin Portal."
+              : "This dashboard is exclusively for verified local businesses and service partners. Business listings and merchant login credentials are created and managed by directory administrators."}
+          </p>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            {user?.role === "admin" ? (
+              <Link
+                href="/admin"
+                style={{ background: "#0284c7", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "6px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
+              >
+                <ShieldCheck size={16} /> Open Directory Admin Portal
+              </Link>
+            ) : (
+              <>
+                <a
+                  href="https://wa.me/919448100001?text=Hello%20Admin%2C%20I%20would%20like%20to%20register%20my%20business%20on%20Karnataka%20Services"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ background: "#059669", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "6px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
+                >
+                  <MessageCircle size={16} /> Request Business Listing via WhatsApp
+                </a>
+                <Link
+                  href="/profile"
+                  style={{ background: "#f1f5f9", color: "#334155", padding: "0.65rem 1.4rem", borderRadius: "6px", fontWeight: 600, textDecoration: "none" }}
+                >
+                  View My User Profile
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     );
   }

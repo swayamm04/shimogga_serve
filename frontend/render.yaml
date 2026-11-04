@@ -1,6 +1,12 @@
 services:
-  - type: static
-    name: shimogga-service
+  - type: web
+    name: shimogga-frontend
+    runtime: node
+    plan: free
     buildCommand: npm install && npm run build
-    staticPublishPath: ./out
-    pullRequestPreviewsEnabled: true
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        sync: false

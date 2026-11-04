@@ -74,10 +74,18 @@ export default function RegisterUserPage() {
             <Building2 size={20} color="#ea580c" style={{ flexShrink: 0 }} />
             <div>
               <span style={{ fontWeight: 700, color: "#9a3412" }}>Are you a business merchant?</span>
+              <div style={{ color: "#7c2d12", fontSize: "0.78rem", margin: "0.15rem 0 0.35rem" }}>
+                Merchant accounts &amp; directory listings are officially onboarded and verified by Directory Administration.
+              </div>
               <div>
-                <Link href="/auth/register-business" style={{ color: "#ea580c", fontWeight: 700, textDecoration: "none" }}>
-                  Register and list your business here &rarr;
-                </Link>
+                <a
+                  href="https://wa.me/919448100001?text=Hello%20Admin%2C%20I%20would%20like%20to%20list%20my%20business%20and%20get%20merchant%20login%20credentials"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: "#ea580c", fontWeight: 700, textDecoration: "none" }}
+                >
+                  Request Business Listing &amp; Credentials on WhatsApp &rarr;
+                </a>
               </div>
             </div>
           </div>

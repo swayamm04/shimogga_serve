@@ -1,6 +1,7 @@
 // API Client for Shimoga Business Directory & SEO Platform
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const rawApiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+const API_BASE_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
 
 export const getAuthToken = (): string | null => {
   if (typeof window === 'undefined') return null;
@@ -117,6 +118,8 @@ export const adminAPI = {
     api.post<any>('/admin/businesses', data),
   updateBusiness: (id: string, data: any) =>
     api.put<any>(`/admin/businesses/${id}`, data),
+  updateCredentials: (id: string, data: any) =>
+    api.put<any>(`/admin/businesses/${id}/credentials`, data),
   deleteBusiness: (id: string) =>
     api.delete<any>(`/admin/businesses/${id}`),
   getUsers: () =>

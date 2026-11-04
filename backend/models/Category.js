@@ -21,7 +21,7 @@ const categorySchema = new mongoose.Schema(
     },
     emoji: {
       type: String,
-      default: '✨',
+      default: '',
     },
     description: {
       type: String,
