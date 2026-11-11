@@ -14,8 +14,8 @@ import {
   Share2,
   Send,
   ExternalLink,
-  Copy,
   Check,
+  Award,
 } from "lucide-react";
 
 interface BusinessDetailClientProps {
@@ -91,23 +91,23 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
   const cleanPhone = (business.contact?.whatsapp || business.contact?.phone || "919448100001").replace(/\D/g, "");
 
   return (
-    <div style={{ background: "#f8fafc", minHeight: "100vh", paddingBottom: "5rem" }}>
+    <div style={{ background: "var(--bg)", minHeight: "100vh", paddingBottom: "5rem" }}>
       {/* ── Breadcrumb Bar ── */}
-      <nav aria-label="Breadcrumb" style={{ background: "#ffffff", borderBottom: "1px solid #e2e8f0", padding: "0.75rem 0" }}>
+      <nav aria-label="Breadcrumb" style={{ background: "#ffffff", borderBottom: "1px solid var(--border)", padding: "0.85rem 0" }}>
         <div className="container">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.82rem", color: "#64748b", flexWrap: "wrap" }}>
-            <Link href="/" style={{ color: "#64748b", textDecoration: "none" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.84rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
+            <Link href="/" style={{ color: "var(--text-muted)", textDecoration: "none" }}>
               Home
             </Link>
             <span>/</span>
             <Link
               href={`/?city=${encodeURIComponent(business.location?.city || "Shivamogga")}&category=${business.categorySlug || "all"}#businesses`}
-              style={{ color: "#64748b", textDecoration: "none" }}
+              style={{ color: "var(--primary)", fontWeight: 600, textDecoration: "none" }}
             >
               {business.categoryName || "Directory"}
             </Link>
             <span>/</span>
-            <span style={{ color: "#0f172a", fontWeight: 600 }}>{business.name}</span>
+            <span style={{ color: "var(--text)", fontWeight: 700 }}>{business.name}</span>
           </div>
         </div>
       </nav>
@@ -117,12 +117,13 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
         {/* Cover Photo */}
         <div
           style={{
-            height: "260px",
+            height: "280px",
             width: "100%",
-            borderRadius: "8px",
+            borderRadius: "var(--radius-md)",
             overflow: "hidden",
             position: "relative",
-            background: "#0f2942",
+            background: "var(--primary-darker)",
+            boxShadow: "var(--shadow-sm)",
           }}
         >
           <img
@@ -136,16 +137,20 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                 position: "absolute",
                 top: "14px",
                 right: "14px",
-                background: "#ea580c",
+                background: "var(--primary-accent)",
                 color: "#ffffff",
-                fontWeight: 700,
+                fontWeight: 800,
                 fontSize: "0.75rem",
-                padding: "0.3rem 0.75rem",
-                borderRadius: "4px",
-                letterSpacing: "0.03em",
+                padding: "0.35rem 0.85rem",
+                borderRadius: "var(--radius-full)",
+                letterSpacing: "0.04em",
+                boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.3rem",
               }}
             >
-              FEATURED PARTNER
+              <Award size={13} /> TOP PARTNER
             </div>
           )}
         </div>
@@ -154,31 +159,31 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
         <div
           style={{
             background: "#ffffff",
-            borderRadius: "8px",
-            border: "1px solid #e2e8f0",
-            boxShadow: "var(--shadow)",
-            padding: "1.5rem",
-            marginTop: "-40px",
+            borderRadius: "var(--radius-md)",
+            border: "1px solid var(--border)",
+            boxShadow: "var(--shadow-md)",
+            padding: "1.75rem",
+            marginTop: "-50px",
             position: "relative",
             zIndex: 10,
             display: "flex",
             flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: "1.25rem",
+            gap: "1.5rem",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flex: "1 1 340px" }}>
             <div
               style={{
-                width: "80px",
-                height: "80px",
-                borderRadius: "8px",
+                width: "88px",
+                height: "88px",
+                borderRadius: "14px",
                 overflow: "hidden",
-                border: "2px solid #ffffff",
-                boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                border: "3px solid #ffffff",
+                boxShadow: "0 4px 12px rgba(4,67,36,0.15)",
                 flexShrink: 0,
-                background: "#f1f5f9",
+                background: "var(--surface-alt)",
               }}
             >
               <img
@@ -190,25 +195,33 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
 
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                <span style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    color: "var(--primary-accent-hover)",
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                  }}
+                >
                   {business.categoryName}
                 </span>
                 {business.isVerified && (
                   <span className="badge-verified">
-                    <ShieldCheck size={12} /> VERIFIED LOCAL MERCHANT
+                    <ShieldCheck size={13} /> VERIFIED LOCAL MERCHANT
                   </span>
                 )}
               </div>
 
               {/* Primary SEO Heading */}
-              <h1 style={{ fontSize: "1.75rem", fontWeight: 800, color: "#0f172a", marginTop: "0.2rem", lineHeight: 1.25 }}>
+              <h1 style={{ fontSize: "clamp(1.5rem, 3.5vw, 2rem)", fontWeight: 800, color: "var(--primary)", marginTop: "0.25rem", lineHeight: 1.25 }}>
                 {business.name}
               </h1>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", marginTop: "0.35rem", fontSize: "0.85rem", color: "#64748b", flexWrap: "wrap" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                  <MapPin size={14} color="#ea580c" />
-                  <span>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", marginTop: "0.4rem", fontSize: "0.85rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <MapPin size={15} color="#044324" />
+                  <span style={{ fontWeight: 600 }}>
                     {business.location?.area || "Shivamogga"}, {business.location?.city || "Karnataka"}
                   </span>
                 </div>
@@ -227,21 +240,21 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
             <a
               href={`tel:${business.contact?.phone || "+919448100001"}`}
               onClick={() => handleTrackAction("call")}
-              className="btn-dark"
+              className="btn-forest"
               style={{ padding: "0.65rem 1.25rem", fontSize: "0.9rem" }}
             >
-              <Phone size={15} color="#38bdf8" /> Call Now
+              <Phone size={16} /> Call Now
             </a>
 
             <a
-              href={`https://wa.me/${cleanPhone}?text=Hello%20${encodeURIComponent(business.name)}%2C%20I%20found%20your%20business%20listing%20online`}
+              href={`https://wa.me/${cleanPhone}?text=Hello%20${encodeURIComponent(business.name)}%2C%20I%20found%20your%20business%20listing%20on%20Vishwaas`}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => handleTrackAction("whatsapp")}
-              className="btn-primary"
-              style={{ padding: "0.65rem 1.25rem", fontSize: "0.9rem", background: "#059669", borderColor: "#059669" }}
+              className="btn-whatsapp"
+              style={{ padding: "0.65rem 1.25rem", fontSize: "0.9rem" }}
             >
-              <MessageCircle size={15} /> WhatsApp
+              <MessageCircle size={16} /> WhatsApp
             </a>
 
             {business.location?.googleMapUrl && (
@@ -253,7 +266,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                 className="btn-secondary"
                 style={{ padding: "0.65rem 1rem", fontSize: "0.85rem" }}
               >
-                <MapPin size={14} color="#ea580c" /> Directions
+                <MapPin size={15} color="#044324" /> Directions
               </a>
             )}
 
@@ -266,7 +279,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                 className="btn-secondary"
                 style={{ padding: "0.65rem 1rem", fontSize: "0.85rem" }}
               >
-                <Globe size={14} /> Website
+                <Globe size={15} /> Website
               </a>
             )}
 
@@ -276,36 +289,38 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
               style={{ padding: "0.65rem 0.85rem", fontSize: "0.85rem" }}
               title="Share listing"
             >
-              {copiedLink ? <Check size={14} color="#059669" /> : <Share2 size={14} />}
-              <span>{copiedLink ? "Link Copied!" : "Share"}</span>
+              {copiedLink ? <Check size={15} color="#059669" /> : <Share2 size={15} />}
+              <span>{copiedLink ? "Copied!" : "Share"}</span>
             </button>
           </div>
         </div>
 
-        {/* ── Main Layout: Details & Sidebar ── */}
+        {/* ── Main Layout: Details & Sidebar (Responsive Grid) ── */}
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "2fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
             gap: "1.75rem",
             marginTop: "1.75rem",
           }}
         >
-          {/* Left Column */}
+          {/* Left Column: Details */}
           <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
             {/* About Box */}
-            <section style={{ background: "#ffffff", borderRadius: "8px", padding: "1.75rem", border: "1px solid #e2e8f0" }}>
-              <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.65rem" }}>
+            <section style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
+              <h2 style={{ fontSize: "1.3rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.75rem" }}>
                 About {business.name}
               </h2>
-              <p style={{ color: "#334155", lineHeight: 1.7, fontSize: "0.93rem" }}>
-                {business.description || business.tagline || `${business.name} is a verified business provider located in ${business.location?.area || "Shivamogga"}, Karnataka. Providing verified local services with direct phone and WhatsApp connectivity.`}
+              <p style={{ color: "var(--text-secondary)", lineHeight: 1.7, fontSize: "0.94rem" }}>
+                {business.description ||
+                  business.tagline ||
+                  `${business.name} is a verified business provider located in ${business.location?.area || "Shivamogga"}, Karnataka. Providing verified local services with direct phone and WhatsApp connectivity.`}
               </p>
 
               {/* Services Offered */}
               {business.services && business.services.length > 0 && (
                 <div style={{ marginTop: "1.75rem" }}>
-                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.75rem" }}>
+                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--primary)", marginBottom: "0.75rem" }}>
                     Services Offered
                   </h3>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
@@ -313,19 +328,19 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                       <span
                         key={index}
                         style={{
-                          background: "#f8fafc",
-                          border: "1px solid #cbd5e1",
-                          color: "#334155",
-                          padding: "0.4rem 0.8rem",
-                          borderRadius: "4px",
+                          background: "var(--primary-accent-light)",
+                          border: "1px solid var(--primary-accent-subtle)",
+                          color: "var(--primary)",
+                          padding: "0.4rem 0.85rem",
+                          borderRadius: "var(--radius-full)",
                           fontSize: "0.83rem",
-                          fontWeight: 500,
+                          fontWeight: 600,
                           display: "inline-flex",
                           alignItems: "center",
                           gap: "0.35rem",
                         }}
                       >
-                        <CheckCircle2 size={13} color="#059669" /> {service}
+                        <CheckCircle2 size={13} color="#047857" /> {service}
                       </span>
                     ))}
                   </div>
@@ -335,7 +350,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
               {/* Amenities */}
               {business.amenities && business.amenities.length > 0 && (
                 <div style={{ marginTop: "1.5rem" }}>
-                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.75rem" }}>
+                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--primary)", marginBottom: "0.75rem" }}>
                     Amenities &amp; Facilities
                   </h3>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
@@ -343,11 +358,11 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                       <span
                         key={index}
                         style={{
-                          background: "#eff6ff",
-                          color: "#1e40af",
-                          border: "1px solid #bfdbfe",
+                          background: "#ecfdf5",
+                          color: "#047857",
+                          border: "1px solid #a7f3d0",
                           padding: "0.35rem 0.75rem",
-                          borderRadius: "4px",
+                          borderRadius: "var(--radius-full)",
                           fontSize: "0.8rem",
                           fontWeight: 600,
                         }}
@@ -362,13 +377,13 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
 
             {/* Photo Gallery */}
             {business.media?.gallery && business.media.gallery.length > 0 && (
-              <section style={{ background: "#ffffff", borderRadius: "8px", padding: "1.75rem", border: "1px solid #e2e8f0" }}>
-                <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.85rem" }}>
+              <section style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
+                <h2 style={{ fontSize: "1.3rem", fontWeight: 800, color: "var(--primary)", marginBottom: "1rem" }}>
                   Photos &amp; Facilities
                 </h2>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.75rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.85rem" }}>
                   {business.media.gallery.map((imgUrl: string, idx: number) => (
-                    <div key={idx} style={{ height: "140px", borderRadius: "6px", overflow: "hidden", background: "#f1f5f9" }}>
+                    <div key={idx} style={{ height: "140px", borderRadius: "8px", overflow: "hidden", background: "var(--surface-alt)" }}>
                       <img
                         src={imgUrl}
                         alt={`${business.name} premises photo ${idx + 1}`}
@@ -381,42 +396,74 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
             )}
 
             {/* Direct Verification Guarantee Notice */}
-            <section style={{ background: "#ffffff", borderRadius: "8px", padding: "1.5rem", border: "1px solid #e2e8f0", display: "flex", gap: "1rem", alignItems: "flex-start" }}>
-              <div style={{ width: "36px", height: "36px", borderRadius: "6px", background: "#f0fdf4", color: "#15803d", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <ShieldCheck size={20} />
+            <section
+              style={{
+                background: "#ffffff",
+                borderRadius: "var(--radius-md)",
+                padding: "1.5rem",
+                border: "1px solid var(--border)",
+                display: "flex",
+                gap: "1rem",
+                alignItems: "flex-start",
+                boxShadow: "var(--shadow-xs)",
+              }}
+            >
+              <div
+                style={{
+                  width: "42px",
+                  height: "42px",
+                  borderRadius: "10px",
+                  background: "var(--primary-accent-light)",
+                  color: "var(--primary)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  border: "1px solid var(--primary-accent-subtle)",
+                }}
+              >
+                <ShieldCheck size={22} color="#044324" />
               </div>
               <div>
-                <h3 style={{ fontSize: "0.95rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.25rem" }}>
-                  Verified Local Listing
+                <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.25rem" }}>
+                  Vishwaas Verified Listing Guarantee
                 </h3>
-                <p style={{ fontSize: "0.85rem", color: "#64748b", lineHeight: 1.5, margin: 0 }}>
-                  This business is registered with physical presence in {business.location?.area || "Shivamogga"}, Karnataka. Call or WhatsApp the owner directly for rates, appointments, and inquiries with zero middleman commission.
+                <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: 1.55, margin: 0 }}>
+                  This business is verified with physical presence in {business.location?.area || "Shivamogga"}, Karnataka. Call or WhatsApp the merchant directly for rates, appointments, and inquiries with zero platform fees.
                 </p>
               </div>
             </section>
           </div>
 
-          {/* Right Column (Sidebar) */}
+          {/* Right Column: Sidebar */}
           <aside style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
             {/* Direct Inquiry Form */}
-            <div style={{ background: "#ffffff", borderRadius: "8px", padding: "1.5rem", border: "1px solid #e2e8f0" }}>
-              <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.25rem" }}>
+            <div style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
+              <h3 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.25rem" }}>
                 Send Direct Message
               </h3>
-              <p style={{ fontSize: "0.82rem", color: "#64748b", marginBottom: "1rem" }}>
+              <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "1.15rem" }}>
                 Reach {business.name} directly for pricing, quotes, or service appointments.
               </p>
 
               {inquirySuccess ? (
-                <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "0.95rem", borderRadius: "6px", color: "#065f46", fontSize: "0.85rem", lineHeight: 1.5 }}>
-                  <b>Inquiry Submitted Successfully!</b> The business owner has received your request and will contact you directly at {inquiryPhone || "your phone number"}.
+                <div
+                  style={{
+                    background: "#ecfdf5",
+                    border: "1px solid #a7f3d0",
+                    padding: "1rem",
+                    borderRadius: "var(--radius-sm)",
+                    color: "#065f46",
+                    fontSize: "0.85rem",
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <b>Inquiry Submitted Successfully!</b> The merchant has received your request and will contact you directly at {inquiryPhone || "your phone number"}.
                 </div>
               ) : (
-                <form onSubmit={handleSendInquiry} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                <form onSubmit={handleSendInquiry} style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
                   <div>
-                    <label className="form-label">
-                      Your Full Name *
-                    </label>
+                    <label className="form-label">Your Full Name *</label>
                     <input
                       type="text"
                       required
@@ -428,9 +475,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                   </div>
 
                   <div>
-                    <label className="form-label">
-                      Phone Number *
-                    </label>
+                    <label className="form-label">Phone Number *</label>
                     <input
                       type="tel"
                       required
@@ -442,9 +487,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                   </div>
 
                   <div>
-                    <label className="form-label">
-                      Service or Requirement
-                    </label>
+                    <label className="form-label">Service or Requirement</label>
                     <input
                       type="text"
                       placeholder="e.g. Consultation, Rate Inquiry"
@@ -455,9 +498,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                   </div>
 
                   <div>
-                    <label className="form-label">
-                      Message / Question *
-                    </label>
+                    <label className="form-label">Message / Question *</label>
                     <textarea
                       required
                       rows={3}
@@ -472,43 +513,52 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                     type="submit"
                     disabled={inquirySending}
                     className="btn-primary"
-                    style={{ width: "100%", marginTop: "0.35rem" }}
+                    style={{ width: "100%", marginTop: "0.4rem" }}
                   >
-                    <Send size={14} /> {inquirySending ? "Sending..." : "Submit Inquiry"}
+                    <Send size={15} /> {inquirySending ? "Sending..." : "Submit Inquiry"}
                   </button>
                 </form>
               )}
             </div>
 
             {/* Working Hours Card */}
-            <div style={{ background: "#ffffff", borderRadius: "8px", padding: "1.5rem", border: "1px solid #e2e8f0" }}>
+            <div style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.85rem" }}>
-                <Clock size={16} color="#ea580c" />
-                <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a" }}>Working Hours</h3>
+                <Clock size={16} color="#044324" />
+                <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--primary)" }}>Working Hours</h3>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", fontSize: "0.82rem" }}>
                 {business.workingHours && business.workingHours.length > 0 ? (
                   business.workingHours.map((wh: any, i: number) => (
-                    <div key={i} style={{ display: "flex", justifyContent: "space-between", color: "#334155", paddingBottom: "0.25rem", borderBottom: "1px solid #f8fafc" }}>
+                    <div
+                      key={i}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        color: "var(--text-secondary)",
+                        paddingBottom: "0.3rem",
+                        borderBottom: "1px solid var(--surface-alt)",
+                      }}
+                    >
                       <span style={{ fontWeight: 600 }}>{wh.day}</span>
-                      <span style={{ color: wh.isClosed ? "#dc2626" : "#059669", fontWeight: 600 }}>
+                      <span style={{ color: wh.isClosed ? "#dc2626" : "#047857", fontWeight: 700 }}>
                         {wh.isClosed ? "Closed" : `${wh.openTime} - ${wh.closeTime}`}
                       </span>
                     </div>
                   ))
                 ) : (
-                  <div style={{ color: "#059669", fontWeight: 600 }}>Open All Days: 09:00 AM – 08:30 PM</div>
+                  <div style={{ color: "#047857", fontWeight: 700 }}>Open All Days: 09:00 AM – 08:30 PM</div>
                 )}
               </div>
             </div>
 
             {/* Address & Google Maps */}
-            <div style={{ background: "#ffffff", borderRadius: "8px", padding: "1.5rem", border: "1px solid #e2e8f0" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.65rem" }}>
-                <MapPin size={16} color="#ea580c" />
-                <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a" }}>Address &amp; Directions</h3>
+            <div style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.75rem" }}>
+                <MapPin size={16} color="#044324" />
+                <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--primary)" }}>Address &amp; Directions</h3>
               </div>
-              <address style={{ fontStyle: "normal", color: "#334155", fontSize: "0.85rem", lineHeight: 1.5, marginBottom: "0.85rem" }}>
+              <address style={{ fontStyle: "normal", color: "var(--text-secondary)", fontSize: "0.85rem", lineHeight: 1.55, marginBottom: "1rem" }}>
                 {business.location?.address}, {business.location?.area || "Shivamogga"}, {business.location?.city || "Shivamogga"}, Karnataka — {business.location?.pincode || "577201"}
               </address>
               {business.location?.googleMapUrl && (

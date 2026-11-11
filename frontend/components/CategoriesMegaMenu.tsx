@@ -232,10 +232,10 @@ export default function CategoriesMegaMenu({
         <div
           style={{
             position: "relative",
-            background: "#081d2c",
+            background: "var(--primary-darker)",
             display: "flex",
             alignItems: "center",
-            borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
+            borderBottom: "1px solid rgba(132, 204, 22, 0.15)",
           }}
         >
           {/* Scroll Left Button */}
@@ -251,9 +251,9 @@ export default function CategoriesMegaMenu({
                 width: "44px",
                 zIndex: 10,
                 background:
-                  "linear-gradient(90deg, #081d2c 60%, rgba(8, 29, 44, 0) 100%)",
+                  "linear-gradient(90deg, #011a0e 60%, rgba(1, 26, 14, 0) 100%)",
                 border: "none",
-                color: "#f59e0b",
+                color: "#84cc16",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "flex-start",
@@ -297,9 +297,9 @@ export default function CategoriesMegaMenu({
                     padding: "0.5rem 0.85rem 0.65rem",
                     background: isActive ? "rgba(255, 255, 255, 0.12)" : "transparent",
                     border: "none",
-                    borderBottom: isActive ? "3px solid #f59e0b" : "3px solid transparent",
+                    borderBottom: isActive ? "3px solid #84cc16" : "3px solid transparent",
                     borderRadius: "6px 6px 0 0",
-                    color: isActive ? "#ffffff" : "#94a3b8",
+                    color: isActive ? "#ffffff" : "#a3c2af",
                     cursor: "pointer",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
@@ -315,8 +315,8 @@ export default function CategoriesMegaMenu({
                       width: "30px",
                       height: "30px",
                       borderRadius: "6px",
-                      background: isActive ? "#f59e0b" : "rgba(255, 255, 255, 0.08)",
-                      color: isActive ? "#0f172a" : "#cbd5e1",
+                      background: isActive ? "#84cc16" : "rgba(255, 255, 255, 0.08)",
+                      color: isActive ? "#011a0e" : "#cbd5e1",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -344,9 +344,9 @@ export default function CategoriesMegaMenu({
                 width: "44px",
                 zIndex: 10,
                 background:
-                  "linear-gradient(270deg, #081d2c 60%, rgba(8, 29, 44, 0) 100%)",
+                  "linear-gradient(270deg, #011a0e 60%, rgba(1, 26, 14, 0) 100%)",
                 border: "none",
-                color: "#f59e0b",
+                color: "#84cc16",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "flex-end",
@@ -403,7 +403,7 @@ export default function CategoriesMegaMenu({
                 position: "absolute",
                 inset: 0,
                 background:
-                  "linear-gradient(180deg, rgba(8, 29, 44, 0.5) 0%, rgba(8, 29, 44, 0.9) 65%, rgba(8, 29, 44, 0.98) 100%)",
+                  "linear-gradient(180deg, rgba(4, 67, 36, 0.5) 0%, rgba(2, 44, 23, 0.9) 65%, rgba(1, 26, 14, 0.98) 100%)",
               }}
             />
 
@@ -437,15 +437,13 @@ export default function CategoriesMegaMenu({
                 onClick={handleExploreAllClick}
                 className="btn-primary"
                 style={{
-                  padding: "0.55rem 1rem",
-                  fontSize: "0.82rem",
+                  padding: "0.6rem 1rem",
+                  fontSize: "0.85rem",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "0.4rem",
                   width: "100%",
                   justifyContent: "center",
-                  background: "#ea580c",
-                  borderColor: "#ea580c",
                 }}
               >
                 <span>Explore all in {selectedCity}</span>
@@ -480,14 +478,14 @@ export default function CategoriesMegaMenu({
                   style={{
                     fontSize: "0.75rem",
                     fontWeight: 700,
-                    color: "#94a3b8",
+                    color: "var(--text-muted)",
                     textTransform: "uppercase",
                     letterSpacing: "0.06em",
                   }}
                 >
                   SUB CATEGORIES
                 </span>
-                <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#0f172a", marginTop: "0.15rem" }}>
+                <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--primary)", marginTop: "0.15rem" }}>
                   {activeCategory.name} in {selectedCity}
                 </h4>
               </div>
@@ -540,9 +538,9 @@ export default function CategoriesMegaMenu({
                     justifyContent: "space-between",
                     padding: "0.7rem 1rem",
                     borderRadius: "6px",
-                    border: "1px solid #e2e8f0",
+                    border: "1px solid var(--border)",
                     background: "#ffffff",
-                    color: "#1e293b",
+                    color: "var(--text)",
                     fontSize: "0.85rem",
                     fontWeight: 500,
                     textAlign: "left",
@@ -551,20 +549,20 @@ export default function CategoriesMegaMenu({
                     gap: "0.5rem",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = "#ea580c";
-                    e.currentTarget.style.background = "#fff7ed";
-                    e.currentTarget.style.color = "#ea580c";
+                    e.currentTarget.style.borderColor = "var(--primary-accent)";
+                    e.currentTarget.style.background = "var(--primary-accent-light)";
+                    e.currentTarget.style.color = "var(--primary)";
                     e.currentTarget.style.transform = "translateX(2px)";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = "#e2e8f0";
+                    e.currentTarget.style.borderColor = "var(--border)";
                     e.currentTarget.style.background = "#ffffff";
-                    e.currentTarget.style.color = "#1e293b";
+                    e.currentTarget.style.color = "var(--text)";
                     e.currentTarget.style.transform = "translateX(0)";
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", minWidth: 0 }}>
-                    <ChevronRight size={14} color="#ea580c" style={{ flexShrink: 0 }} />
+                    <ChevronRight size={14} color="#65a30d" style={{ flexShrink: 0 }} />
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {sub}
                     </span>

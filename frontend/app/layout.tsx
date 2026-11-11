@@ -6,10 +6,12 @@ import { AuthProvider } from "@/context/AuthContext";
 import { CityProvider } from "@/context/CityContext";
 
 export const metadata: Metadata = {
-  title: "Karnataka Local Services Directory — Shivamogga & Multi-City Business Network",
+  title: "Vishwaas — Verified Local Services & Business Directory | Karnataka",
   description:
-    "Official local business and public service directory for Shivamogga, Bengaluru, Mysuru, and Karnataka cities. Direct phone & WhatsApp access to verified hospitals, restaurants, home services, clinics, and local merchants.",
+    "Vishwaas: Official verified local business and essential services directory covering Shivamogga, Bengaluru, Mysuru, and 12 Karnataka cities. Direct phone & WhatsApp access to verified hospitals, restaurants, home services, clinics, and local merchants.",
   keywords: [
+    "Vishwaas directory",
+    "Vishwaas local services",
     "Shivamogga services",
     "Shimoga business directory",
     "Karnataka local services",
@@ -21,12 +23,12 @@ export const metadata: Metadata = {
     "emergency helpline Shivamogga",
   ],
   openGraph: {
-    title: "Karnataka Local Services Directory — Verified Business Network",
+    title: "Vishwaas — Verified Local Services & Business Directory",
     description:
       "Connect directly with verified local doctors, restaurants, contractors, and merchants across Shivamogga and Karnataka cities with zero commission fees.",
-    url: "http://localhost:3000",
+    url: "https://shimogga-frontend.onrender.com",
     type: "website",
-    siteName: "Local Services Directory",
+    siteName: "Vishwaas Local Services Directory",
   },
   robots: {
     index: true,
