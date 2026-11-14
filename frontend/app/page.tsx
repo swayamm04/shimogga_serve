@@ -292,6 +292,7 @@ function HomePageContent() {
                 <select
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
+                  suppressHydrationWarning
                   style={{
                     border: "none",
                     outline: "none",
@@ -328,6 +329,7 @@ function HomePageContent() {
                   placeholder={`Search doctor, electrician, car garage, salon in ${selectedCity}...`}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
+                  suppressHydrationWarning
                   style={{
                     border: "none",
                     outline: "none",
@@ -373,6 +375,7 @@ function HomePageContent() {
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
+                  suppressHydrationWarning
                   style={{
                     border: "none",
                     outline: "none",
@@ -400,6 +403,7 @@ function HomePageContent() {
               <button
                 type="submit"
                 className="btn-primary"
+                suppressHydrationWarning
                 style={{
                   padding: "0.75rem 1.6rem",
                   fontSize: "0.95rem",
@@ -437,6 +441,7 @@ function HomePageContent() {
                 <button
                   key={idx}
                   type="button"
+                  suppressHydrationWarning
                   onClick={() => {
                     setSelectedCategory(pill.cat);
                     document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
@@ -557,6 +562,7 @@ function HomePageContent() {
                 setSelectedCategory("all");
                 document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
               }}
+              suppressHydrationWarning
               style={{
                 background: "transparent",
                 border: "none",
@@ -588,6 +594,7 @@ function HomePageContent() {
                 <button
                   key={idx}
                   type="button"
+                  suppressHydrationWarning
                   onClick={() => {
                     setSelectedCategory(cat.slug);
                     document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
@@ -694,6 +701,7 @@ function HomePageContent() {
                 <select
                   value={selectedArea}
                   onChange={(e) => setSelectedArea(e.target.value)}
+                  suppressHydrationWarning
                   style={{
                     border: "none",
                     background: "transparent",

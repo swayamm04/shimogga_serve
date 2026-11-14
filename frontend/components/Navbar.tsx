@@ -170,6 +170,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={toggleMegaMenu}
+                suppressHydrationWarning
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -250,6 +251,7 @@ export default function Navbar() {
               <select
                 value={selectedCity}
                 onChange={(e) => setSelectedCity(e.target.value)}
+                suppressHydrationWarning
                 style={{
                   border: "none",
                   background: "transparent",
@@ -351,6 +353,7 @@ export default function Navbar() {
               className="mobile-nav-toggle"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle navigation"
+              suppressHydrationWarning
             >
               {mobileMenuOpen ? <X size={24} color="#044324" /> : <Menu size={24} color="#044324" />}
             </button>

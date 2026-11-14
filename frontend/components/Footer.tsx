@@ -225,6 +225,7 @@ export default function Footer() {
                   <button
                     key={c.id}
                     onClick={() => setSelectedCity(c.name)}
+                    suppressHydrationWarning
                     style={{
                       fontSize: "0.76rem",
                       padding: "0.3rem 0.6rem",
