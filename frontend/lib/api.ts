@@ -130,6 +130,8 @@ export const adminAPI = {
     api.get<any>('/admin/activity-logs'),
   createCategory: (data: any) =>
     api.post<any>('/admin/categories', data),
+  updateCategory: (id: string, data: any) =>
+    api.put<any>(`/admin/categories/${id}`, data),
   deleteCategory: (id: string) =>
     api.delete<any>(`/admin/categories/${id}`),
 };

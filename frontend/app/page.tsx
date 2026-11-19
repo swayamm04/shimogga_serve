@@ -153,6 +153,20 @@ function HomePageContent() {
     { name: "Retail & Shopping", slug: "retail-shopping", icon: ShoppingBag },
   ];
 
+  // Dynamic / Top Categories merged with live database categories (and photos)
+  const displayCategories =
+    categories.length > 0
+      ? categories.slice(0, 12).map((cat) => {
+          const match = popularCategories.find((p) => p.slug === cat.slug);
+          return {
+            name: cat.name,
+            slug: cat.slug,
+            icon: match ? match.icon : Layers,
+            image: cat.image || "",
+          };
+        })
+      : popularCategories.map((p) => ({ ...p, image: "" }));
+
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>
       {/* ═══════════════════════════════════════════════════════════
@@ -587,12 +601,12 @@ function HomePageContent() {
               gap: "0.85rem",
             }}
           >
-            {popularCategories.map((cat, idx) => {
+            {displayCategories.map((cat, idx) => {
               const IconComp = cat.icon;
               const isSelected = selectedCategory === cat.slug;
               return (
                 <button
-                  key={idx}
+                  key={cat.slug || idx}
                   type="button"
                   suppressHydrationWarning
                   onClick={() => {
@@ -637,9 +651,18 @@ function HomePageContent() {
                       alignItems: "center",
                       justifyContent: "center",
                       transition: "all 0.2s ease",
+                      overflow: "hidden",
                     }}
                   >
-                    <IconComp size={22} color={isSelected ? "#84cc16" : "#044324"} />
+                    {cat.image ? (
+                      <img
+                        src={cat.image}
+                        alt={cat.name}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    ) : (
+                      <IconComp size={22} color={isSelected ? "#84cc16" : "#044324"} />
+                    )}
                   </div>
                   <span
                     style={{
@@ -647,6 +670,10 @@ function HomePageContent() {
                       fontWeight: 700,
                       color: isSelected ? "var(--primary)" : "var(--text)",
                       lineHeight: 1.3,
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
                     }}
                   >
                     {cat.name}

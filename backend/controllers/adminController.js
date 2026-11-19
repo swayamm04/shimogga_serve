@@ -163,7 +163,7 @@ exports.getAdminBusinesses = async (req, res) => {
 exports.updateBusinessAdmin = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, isFeatured, isVerified, priorityScore, subscription } = req.body;
+    const { status, isFeatured, isVerified, priorityScore, subscription, coverImage, logo, gallery } = req.body;
 
     const business = await Business.findById(id);
     if (!business) {
@@ -174,6 +174,19 @@ exports.updateBusinessAdmin = async (req, res) => {
     if (isFeatured !== undefined) business.isFeatured = isFeatured;
     if (isVerified !== undefined) business.isVerified = isVerified;
     if (priorityScore !== undefined) business.priorityScore = priorityScore;
+
+    if (coverImage !== undefined) {
+      if (!business.media) business.media = {};
+      business.media.coverImage = coverImage;
+    }
+    if (logo !== undefined) {
+      if (!business.media) business.media = {};
+      business.media.logo = logo;
+    }
+    if (gallery !== undefined) {
+      if (!business.media) business.media = {};
+      business.media.gallery = Array.isArray(gallery) ? gallery : [gallery];
+    }
 
     if (subscription) {
       if (subscription.planDuration) business.subscription.planDuration = subscription.planDuration;
@@ -291,6 +304,10 @@ exports.createBusinessAdmin = async (req, res) => {
       amount,
       isFeatured = true,
       isVerified = true,
+      // Images for the business
+      coverImage,
+      logo,
+      gallery,
       // Credentials for the business owner
       ownerName,
       ownerEmail,
@@ -419,6 +436,17 @@ exports.createBusinessAdmin = async (req, res) => {
       isFeatured: !!isFeatured,
       isVerified: !!isVerified,
       priorityScore: isFeatured ? 100 : 70,
+      media: {
+        coverImage:
+          coverImage && coverImage.trim()
+            ? coverImage.trim()
+            : 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+        logo:
+          logo && logo.trim()
+            ? logo.trim()
+            : 'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=400&q=80',
+        gallery: Array.isArray(gallery) ? gallery : gallery ? [gallery] : [],
+      },
     });
 
     const populatedBusiness = await Business.findById(business._id)
@@ -541,7 +569,7 @@ exports.getActivityLogsAdmin = async (req, res) => {
 // @access  Private (Role: 'admin')
 exports.createCategory = async (req, res) => {
   try {
-    const { name, icon, emoji, description, order } = req.body;
+    const { name, icon, emoji, description, image, order } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Category name is required' });
     }
@@ -565,6 +593,7 @@ exports.createCategory = async (req, res) => {
       slug,
       icon: icon || 'Layers',
       emoji: emoji || '',
+      image: image || '',
       description: description || '',
       order: order !== undefined ? Number(order) : 0,
       isActive: true,
@@ -578,6 +607,31 @@ exports.createCategory = async (req, res) => {
   } catch (err) {
     console.error('Create category error:', err);
     res.status(500).json({ success: false, message: err.message || 'Server error creating category' });
+  }
+};
+
+// @desc    Update a Category (Admin)
+// @route   PUT /api/admin/categories/:id
+// @access  Private (Role: 'admin')
+exports.updateCategory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, icon, emoji, description, image, order, isActive } = req.body;
+    const category = await Category.findById(id);
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+    if (name && name.trim()) category.name = name.trim();
+    if (icon) category.icon = icon;
+    if (emoji !== undefined) category.emoji = emoji;
+    if (description !== undefined) category.description = description;
+    if (image !== undefined) category.image = image;
+    if (order !== undefined) category.order = Number(order);
+    if (isActive !== undefined) category.isActive = !!isActive;
+    await category.save();
+    res.status(200).json({ success: true, message: 'Category updated successfully', data: category });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error updating category' });
   }
 };
 

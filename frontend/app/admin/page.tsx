@@ -55,6 +55,10 @@ import {
   Truck,
   Scissors,
   Sparkles,
+  Upload,
+  Image as ImageIcon,
+  Edit2,
+  ImagePlus,
 } from "lucide-react";
 
 type NavTab =
@@ -156,7 +160,17 @@ export default function AdminPage() {
   const [newCatName, setNewCatName] = useState("");
   const [newCatDesc, setNewCatDesc] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("Zap");
+  const [newCatImage, setNewCatImage] = useState("");
   const [creatingCat, setCreatingCat] = useState(false);
+
+  // Edit Category Modal State
+  const [editCatModal, setEditCatModal] = useState(false);
+  const [editingCat, setEditingCat] = useState<any | null>(null);
+  const [editCatName, setEditCatName] = useState("");
+  const [editCatDesc, setEditCatDesc] = useState("");
+  const [editCatIcon, setEditCatIcon] = useState("Zap");
+  const [editCatImage, setEditCatImage] = useState("");
+  const [savingCat, setSavingCat] = useState(false);
 
   // Settings Tab State
   const [settingWhatsApp, setSettingWhatsApp] = useState("+91 94481 00001");
@@ -185,6 +199,20 @@ export default function AdminPage() {
   const [newBizPlan, setNewBizPlan] = useState<"1 year" | "6 months" | "1 month">("1 year");
   const [newBizFeatured, setNewBizFeatured] = useState(true);
   const [newBizVerified, setNewBizVerified] = useState(true);
+
+  // Direct Creation Media & Images State
+  const [newBizCoverImage, setNewBizCoverImage] = useState("");
+  const [newBizLogo, setNewBizLogo] = useState("");
+  const [newBizGallery, setNewBizGallery] = useState<string[]>([]);
+  const [newBizGalleryInput, setNewBizGalleryInput] = useState("");
+
+  // Manage existing business media modal state
+  const [mediaModalBiz, setMediaModalBiz] = useState<any | null>(null);
+  const [editBizCover, setEditBizCover] = useState("");
+  const [editBizLogo, setEditBizLogo] = useState("");
+  const [editBizGallery, setEditBizGallery] = useState<string[]>([]);
+  const [editBizGalleryInput, setEditBizGalleryInput] = useState("");
+  const [savingMedia, setSavingMedia] = useState(false);
 
   // Merchant Owner Login Credentials State
   const [newOwnerName, setNewOwnerName] = useState("");
@@ -218,6 +246,57 @@ export default function AdminPage() {
     return `${word}${special}${num}`;
   };
 
+  const handleSingleImageUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    callback: (dataUrl: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      alert("Image file size should be less than 8MB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (typeof event.target?.result === "string") {
+        callback(event.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleMultipleImageUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    callback: (newUrls: string[]) => void
+  ) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const promises: Promise<string>[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file.size > 8 * 1024 * 1024) {
+        alert(`File "${file.name}" exceeds 8MB and was skipped`);
+        continue;
+      }
+      promises.push(
+        new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            if (typeof event.target?.result === "string") {
+              resolve(event.target.result);
+            }
+          };
+          reader.readAsDataURL(file);
+        })
+      );
+    }
+    Promise.all(promises).then((urls) => {
+      callback(urls);
+    });
+    e.target.value = "";
+  };
+
   const resetAddBizForm = () => {
     setNewBizName("");
     setNewBizPhone("");
@@ -226,6 +305,10 @@ export default function AdminPage() {
     setNewBizEmail("");
     setNewBizTagline("");
     setNewBizDesc("");
+    setNewBizCoverImage("");
+    setNewBizLogo("");
+    setNewBizGallery([]);
+    setNewBizGalleryInput("");
     setNewOwnerName("");
     setNewOwnerEmail("");
     setNewOwnerPassword("");
@@ -419,10 +502,12 @@ export default function AdminPage() {
         name: newCatName.trim(),
         description: newCatDesc.trim(),
         icon: newCatIcon || "Zap",
+        image: newCatImage.trim() || undefined,
       });
       alert(`Category "${newCatName.trim()}" created successfully!`);
       setNewCatName("");
       setNewCatDesc("");
+      setNewCatImage("");
       setShowAddCatModal(false);
       await loadCategories();
       await loadAllBusinesses();
@@ -430,6 +515,56 @@ export default function AdminPage() {
       alert(err.message || "Failed to create category");
     } finally {
       setCreatingCat(false);
+    }
+  };
+
+  const handleOpenEditCategory = (cat: any) => {
+    setEditingCat(cat);
+    setEditCatName(cat.name || "");
+    setEditCatDesc(cat.description || "");
+    setEditCatIcon(cat.icon || "Zap");
+    setEditCatImage(cat.image || "");
+    setEditCatModal(true);
+  };
+
+  const handleUpdateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCat) return;
+    if (!editCatName.trim()) {
+      alert("Please enter a category name");
+      return;
+    }
+    setSavingCat(true);
+    try {
+      await adminAPI.updateCategory(editingCat._id, {
+        name: editCatName.trim(),
+        description: editCatDesc.trim(),
+        icon: editCatIcon || "Zap",
+        image: editCatImage.trim(),
+      });
+      alert(`Category "${editCatName.trim()}" updated successfully!`);
+      setEditCatModal(false);
+      setEditingCat(null);
+      await loadCategories();
+      await loadAllBusinesses();
+    } catch (err: any) {
+      alert(err.message || "Failed to update category");
+    } finally {
+      setSavingCat(false);
+    }
+  };
+
+  const handleDeleteCategory = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to permanently delete category "${name}"?`)) {
+      return;
+    }
+    try {
+      await adminAPI.deleteCategory(id);
+      alert(`Category "${name}" deleted.`);
+      await loadCategories();
+      await loadAllBusinesses();
+    } catch (err: any) {
+      alert(err.message || "Failed to delete category");
     }
   };
 
@@ -518,6 +653,10 @@ export default function AdminPage() {
         planDuration: newBizPlan,
         isFeatured: newBizFeatured,
         isVerified: newBizVerified,
+        // Images & Media
+        coverImage: newBizCoverImage.trim() || undefined,
+        logo: newBizLogo.trim() || undefined,
+        gallery: newBizGallery.filter(Boolean),
         // Merchant Owner Credentials
         ownerName: newOwnerName.trim() || newBizName.trim(),
         ownerEmail: newOwnerEmail.trim(),
@@ -580,6 +719,37 @@ export default function AdminPage() {
       alert(err.message || "Failed to update credentials.");
     } finally {
       setSavingCredentials(false);
+    }
+  };
+
+  const openMediaModal = (biz: any) => {
+    setMediaModalBiz(biz);
+    setEditBizCover(biz.media?.coverImage || "");
+    setEditBizLogo(biz.media?.logo || "");
+    setEditBizGallery(Array.isArray(biz.media?.gallery) ? [...biz.media.gallery] : []);
+    setEditBizGalleryInput("");
+  };
+
+  const handleUpdateBusinessMedia = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mediaModalBiz) return;
+    setSavingMedia(true);
+    try {
+      const res = await adminAPI.updateBusiness(mediaModalBiz._id, {
+        coverImage: editBizCover.trim(),
+        logo: editBizLogo.trim(),
+        gallery: editBizGallery.filter(Boolean),
+      });
+      if (res.success) {
+        alert("Business media updated successfully!");
+        setMediaModalBiz(null);
+        await loadAllBusinesses();
+        await loadAdminDashboard();
+      }
+    } catch (err: any) {
+      alert(err.message || "Failed to update business media");
+    } finally {
+      setSavingMedia(false);
     }
   };
 
@@ -2386,6 +2556,25 @@ export default function AdminPage() {
                               <ExternalLink size={13} />
                             </Link>
                             <button
+                              onClick={() => openMediaModal(b)}
+                              title="Edit business storefront, logo & gallery photos"
+                              style={{
+                                padding: "0.35rem 0.55rem",
+                                background: "#f0fdf4",
+                                color: "#15803d",
+                                border: "1px solid #bbf7d0",
+                                borderRadius: "4px",
+                                fontSize: "0.72rem",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "0.25rem",
+                              }}
+                            >
+                              <ImageIcon size={11} /> Images
+                            </button>
+                            <button
                               onClick={() => openCredentialsModal(b)}
                               title="Manage merchant login credentials"
                               style={{
@@ -2465,63 +2654,174 @@ export default function AdminPage() {
 
                 <form
                   onSubmit={handleCreateCategory}
-                  style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "flex-end" }}
+                  style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}
                 >
-                  <div style={{ flex: "1 1 220px" }}>
-                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>
-                      Category Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Solar &amp; Renewable Energy"
-                      value={newCatName}
-                      onChange={(e) => setNewCatName(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "0.5rem 0.75rem",
-                        border: "1px solid #cbd5e1",
-                        borderRadius: "6px",
-                        fontSize: "0.82rem",
-                      }}
-                    />
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem" }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>
+                        Category Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Solar & Renewable Energy"
+                        value={newCatName}
+                        onChange={(e) => setNewCatName(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "0.5rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.82rem",
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>
+                        Category Icon
+                      </label>
+                      <select
+                        value={newCatIcon}
+                        onChange={(e) => setNewCatIcon(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "0.5rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.82rem",
+                          background: "#ffffff",
+                        }}
+                      >
+                        <option value="Zap">Zap (Energy / Solar / Electrical)</option>
+                        <option value="Utensils">Utensils (Restaurants / Cafes)</option>
+                        <option value="Stethoscope">Stethoscope (Healthcare / Clinic)</option>
+                        <option value="Wrench">Wrench (Repairs / Plumbing / Home)</option>
+                        <option value="Car">Car (Automobile / Garages)</option>
+                        <option value="Hotel">Hotel (Hotels / Resorts / Stays)</option>
+                        <option value="Building2">Building2 (Real Estate / Commercial)</option>
+                        <option value="ShoppingBag">ShoppingBag (Retail / Shopping)</option>
+                        <option value="ShieldCheck">ShieldCheck (Security / Legal)</option>
+                        <option value="Briefcase">Briefcase (Professional Services)</option>
+                        <option value="GraduationCap">GraduationCap (Education / Coaching)</option>
+                        <option value="Truck">Truck (Logistics / Movers / Packers)</option>
+                        <option value="Scissors">Scissors (Beauty / Salon / Spa)</option>
+                        <option value="Sparkles">Sparkles (Specialty / Misc)</option>
+                        <option value="Layers">Layers (General)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>
+                        Category Image / Banner (URL or Upload)
+                      </label>
+                      <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                        <input
+                          type="text"
+                          placeholder="Paste image URL..."
+                          value={newCatImage}
+                          onChange={(e) => setNewCatImage(e.target.value)}
+                          style={{
+                            flex: 1,
+                            padding: "0.5rem 0.75rem",
+                            border: "1px solid #cbd5e1",
+                            borderRadius: "6px",
+                            fontSize: "0.82rem",
+                          }}
+                        />
+                        <label
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.3rem",
+                            padding: "0.5rem 0.75rem",
+                            background: "#f1f5f9",
+                            border: "1px solid #cbd5e1",
+                            borderRadius: "6px",
+                            cursor: "pointer",
+                            fontSize: "0.76rem",
+                            fontWeight: 700,
+                            color: "#334155",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          <Upload size={13} /> Upload
+                          <input
+                            type="file"
+                            accept="image/*"
+                            style={{ display: "none" }}
+                            onChange={(e) => handleSingleImageUpload(e, setNewCatImage)}
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
 
-                  <div style={{ flex: "2 1 300px" }}>
-                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>
-                      Description
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Authorized solar panel dealers and rooftop installation technicians"
-                      value={newCatDesc}
-                      onChange={(e) => setNewCatDesc(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "0.5rem 0.75rem",
-                        border: "1px solid #cbd5e1",
-                        borderRadius: "6px",
-                        fontSize: "0.82rem",
-                      }}
-                    />
-                  </div>
+                  {newCatImage && (
+                    <div style={{ position: "relative", width: "160px", height: "80px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                      <img src={newCatImage} alt="Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <button
+                        type="button"
+                        onClick={() => setNewCatImage("")}
+                        title="Remove image"
+                        style={{
+                          position: "absolute",
+                          top: "4px",
+                          right: "4px",
+                          background: "rgba(0,0,0,0.65)",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "50%",
+                          width: "20px",
+                          height: "20px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  )}
 
-                  <button
-                    type="submit"
-                    disabled={creatingCat}
-                    style={{
-                      padding: "0.52rem 1.25rem",
-                      background: "#0284c7",
-                      color: "#ffffff",
-                      border: "none",
-                      borderRadius: "6px",
-                      fontWeight: 700,
-                      fontSize: "0.82rem",
-                      cursor: creatingCat ? "not-allowed" : "pointer",
-                    }}
-                  >
-                    {creatingCat ? "Adding..." : "+ Add Category"}
-                  </button>
+                  <div style={{ display: "flex", gap: "0.75rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+                    <div style={{ flex: "1 1 320px" }}>
+                      <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>
+                        Description
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Authorized solar panel dealers and rooftop installation technicians"
+                        value={newCatDesc}
+                        onChange={(e) => setNewCatDesc(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "0.5rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.82rem",
+                        }}
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={creatingCat}
+                      style={{
+                        padding: "0.52rem 1.4rem",
+                        background: "#044324",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "6px",
+                        fontWeight: 700,
+                        fontSize: "0.82rem",
+                        cursor: creatingCat ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      {creatingCat ? "Adding..." : "+ Add Category"}
+                    </button>
+                  </div>
                 </form>
               </div>
 
@@ -2534,38 +2834,148 @@ export default function AdminPage() {
                   padding: "1.4rem",
                 }}
               >
-                <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "#0f172a", marginBottom: "1rem" }}>
-                  Active Directory Categories ({categoriesList.length})
-                </h3>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+                  <div>
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "#0f172a", margin: 0 }}>
+                      Active Directory Categories ({categoriesList.length})
+                    </h3>
+                    <p style={{ fontSize: "0.78rem", color: "#64748b", margin: 0 }}>
+                      Categories with photos, icons and direct listing filters
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowAddCatModal(true)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.45rem 0.9rem",
+                      background: "#044324",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Plus size={14} /> New Category Modal
+                  </button>
+                </div>
 
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-                    gap: "0.85rem",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                    gap: "0.95rem",
                   }}
                 >
                   {categoriesList.map((cat) => (
                     <div
                       key={cat._id}
                       style={{
-                        padding: "0.9rem",
-                        background: "#f8fafc",
+                        background: "#ffffff",
                         border: "1px solid #e2e8f0",
-                        borderRadius: "6px",
+                        borderRadius: "8px",
+                        overflow: "hidden",
+                        display: "flex",
+                        flexDirection: "column",
+                        boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                        transition: "transform 0.15s ease, box-shadow 0.15s ease",
                       }}
                     >
-                      <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.9rem" }}>
-                        {cat.name}
-                      </div>
-                      <div style={{ fontSize: "0.75rem", color: "#0369a1", marginTop: "0.15rem" }}>
-                        slug: /{cat.slug}
-                      </div>
-                      {cat.description && (
-                        <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.35rem" }}>
-                          {cat.description}
+                      {/* Image / Header Banner */}
+                      <div
+                        style={{
+                          position: "relative",
+                          height: "95px",
+                          background: "#f1f8f3",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {cat.image ? (
+                          <img
+                            src={cat.image}
+                            alt={cat.name}
+                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                          />
+                        ) : (
+                          <div style={{ color: "#044324", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                            {renderCategoryIcon(cat.icon, 28, "#044324")}
+                          </div>
+                        )}
+                        <div
+                          style={{
+                            position: "absolute",
+                            top: "6px",
+                            right: "6px",
+                            display: "flex",
+                            gap: "0.3rem",
+                            background: "rgba(255,255,255,0.85)",
+                            backdropFilter: "blur(4px)",
+                            padding: "0.2rem 0.35rem",
+                            borderRadius: "6px",
+                            boxShadow: "0 2px 6px rgba(0,0,0,0.1)",
+                          }}
+                        >
+                          <button
+                            onClick={() => handleOpenEditCategory(cat)}
+                            title="Edit Category & Photo"
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "0.2rem",
+                              fontSize: "0.72rem",
+                              fontWeight: 700,
+                              color: "#0f172a",
+                              padding: "0.15rem 0.3rem",
+                            }}
+                          >
+                            <Edit2 size={12} color="#044324" /> Edit
+                          </button>
+                          <button
+                            onClick={() => handleDeleteCategory(cat._id, cat.name)}
+                            title="Delete Category"
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              color: "#dc2626",
+                              padding: "0.15rem 0.3rem",
+                            }}
+                          >
+                            <Trash2 size={12} />
+                          </button>
                         </div>
-                      )}
+                      </div>
+
+                      {/* Content */}
+                      <div style={{ padding: "0.85rem", display: "flex", flexDirection: "column", flexGrow: 1 }}>
+                        <div style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                          <span style={{ color: "#044324" }}>{renderCategoryIcon(cat.icon, 14, "#044324")}</span>
+                          <span>{cat.name}</span>
+                        </div>
+                        <div style={{ fontSize: "0.74rem", color: "#0369a1", marginTop: "0.15rem", fontFamily: "monospace" }}>
+                          /{cat.slug}
+                        </div>
+                        {cat.description ? (
+                          <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.35rem", lineHeight: 1.4 }}>
+                            {cat.description}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: "0.74rem", color: "#94a3b8", fontStyle: "italic", marginTop: "0.35rem" }}>
+                            No description provided
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -3305,6 +3715,79 @@ export default function AdminPage() {
                 </div>
               </div>
 
+              {/* Category Image / Banner */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Category Image / Cover Banner (Optional)
+                </label>
+                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <input
+                    type="text"
+                    placeholder="Enter image URL or upload file..."
+                    value={newCatImage}
+                    onChange={(e) => setNewCatImage(e.target.value)}
+                    style={{
+                      flex: 1,
+                      padding: "0.55rem 0.75rem",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.55rem 0.85rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      cursor: "pointer",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      color: "#334155",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Upload size={14} /> Upload Image
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={(e) => handleSingleImageUpload(e, setNewCatImage)}
+                    />
+                  </label>
+                </div>
+                {newCatImage && (
+                  <div style={{ marginTop: "0.5rem", position: "relative", width: "100%", height: "100px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                    <img src={newCatImage} alt="Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <button
+                      type="button"
+                      onClick={() => setNewCatImage("")}
+                      title="Remove image"
+                      style={{
+                        position: "absolute",
+                        top: "6px",
+                        right: "6px",
+                        background: "rgba(0,0,0,0.65)",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "50%",
+                        width: "22px",
+                        height: "22px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {/* Description */}
               <div>
                 <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
@@ -3347,7 +3830,7 @@ export default function AdminPage() {
                   disabled={creatingCat}
                   style={{
                     padding: "0.6rem 1.4rem",
-                    background: "#0284c7",
+                    background: "#044324",
                     color: "#ffffff",
                     border: "none",
                     borderRadius: "6px",
@@ -3358,6 +3841,253 @@ export default function AdminPage() {
                   }}
                 >
                   {creatingCat ? "Creating..." : "Save Category"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          MODAL: EDIT CATEGORY & IMAGE
+         ═══════════════════════════════════════════════════════ */}
+      {editCatModal && editingCat && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.65)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "8px",
+              width: "100%",
+              maxWidth: "520px",
+              padding: "1.75rem",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "1.25rem",
+                paddingBottom: "0.75rem",
+                borderBottom: "1px solid #e2e8f0",
+              }}
+            >
+              <div>
+                <h3 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#0f172a", margin: 0, display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <Edit2 size={18} color="#044324" /> Edit Category: {editingCat.name}
+                </h3>
+                <p style={{ fontSize: "0.8rem", color: "#64748b", margin: 0 }}>
+                  Update image, icon or description for /{editingCat.slug}
+                </p>
+              </div>
+              <button
+                onClick={() => setEditCatModal(false)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "#64748b",
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateCategory} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {/* Category Name */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Category Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editCatName}
+                  onChange={(e) => setEditCatName(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.55rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontSize: "0.85rem",
+                  }}
+                />
+              </div>
+
+              {/* Icon */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Category Icon
+                </label>
+                <select
+                  value={editCatIcon}
+                  onChange={(e) => setEditCatIcon(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.55rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontSize: "0.85rem",
+                    background: "#ffffff",
+                  }}
+                >
+                  <option value="Zap">Zap (Energy / Solar / Electrical)</option>
+                  <option value="Utensils">Utensils (Restaurants / Cafes)</option>
+                  <option value="Stethoscope">Stethoscope (Healthcare / Clinic)</option>
+                  <option value="Wrench">Wrench (Repairs / Plumbing / Home)</option>
+                  <option value="Car">Car (Automobile / Garages)</option>
+                  <option value="Hotel">Hotel (Hotels / Resorts / Stays)</option>
+                  <option value="Building2">Building2 (Real Estate / Commercial)</option>
+                  <option value="ShoppingBag">ShoppingBag (Retail / Shopping)</option>
+                  <option value="ShieldCheck">ShieldCheck (Security / Legal)</option>
+                  <option value="Briefcase">Briefcase (Professional Services)</option>
+                  <option value="GraduationCap">GraduationCap (Education / Coaching)</option>
+                  <option value="Truck">Truck (Logistics / Movers / Packers)</option>
+                  <option value="Scissors">Scissors (Beauty / Salon / Spa)</option>
+                  <option value="Sparkles">Sparkles (Specialty / Misc)</option>
+                  <option value="Layers">Layers (General)</option>
+                </select>
+              </div>
+
+              {/* Image */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Category Image / Cover Banner (URL or Upload)
+                </label>
+                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <input
+                    type="text"
+                    placeholder="Enter image URL..."
+                    value={editCatImage}
+                    onChange={(e) => setEditCatImage(e.target.value)}
+                    style={{
+                      flex: 1,
+                      padding: "0.55rem 0.75rem",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.55rem 0.85rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      cursor: "pointer",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      color: "#334155",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Upload size={14} /> Upload Image
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={(e) => handleSingleImageUpload(e, setEditCatImage)}
+                    />
+                  </label>
+                </div>
+                {editCatImage && (
+                  <div style={{ marginTop: "0.5rem", position: "relative", width: "100%", height: "110px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                    <img src={editCatImage} alt="Category preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <button
+                      type="button"
+                      onClick={() => setEditCatImage("")}
+                      title="Remove image"
+                      style={{
+                        position: "absolute",
+                        top: "6px",
+                        right: "6px",
+                        background: "rgba(0,0,0,0.65)",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "50%",
+                        width: "22px",
+                        height: "22px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Description */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Short SEO Description
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Find top-rated local services, reviews, and contact phone numbers."
+                  value={editCatDesc}
+                  onChange={(e) => setEditCatDesc(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "0.55rem 0.75rem",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontSize: "0.85rem",
+                  }}
+                />
+              </div>
+
+              {/* Actions */}
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setEditCatModal(false)}
+                  style={{
+                    padding: "0.6rem 1.2rem",
+                    background: "#f1f5f9",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontWeight: 600,
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCat}
+                  style={{
+                    padding: "0.6rem 1.4rem",
+                    background: "#044324",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "6px",
+                    fontWeight: 700,
+                    fontSize: "0.85rem",
+                    cursor: savingCat ? "not-allowed" : "pointer",
+                    opacity: savingCat ? 0.7 : 1,
+                  }}
+                >
+                  {savingCat ? "Updating..." : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -3949,6 +4679,322 @@ export default function AdminPage() {
                   </div>
                 </div>
 
+                {/* ── Section 3: Media & Images ── */}
+                <div
+                  style={{
+                    background: "#f8fafc",
+                    border: "1.5px solid #e2e8f0",
+                    borderRadius: "8px",
+                    padding: "1rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.85rem",
+                  }}
+                >
+                  <div>
+                    <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                      <ImageIcon size={15} color="#044324" /> Business Media & Images
+                    </span>
+                    <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
+                      Upload storefront cover banner, business logo, and photo gallery
+                    </span>
+                  </div>
+
+                  {/* Storefront Cover Banner */}
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      Storefront Cover Banner
+                    </label>
+                    <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                      <input
+                        type="text"
+                        placeholder="Image URL or upload banner..."
+                        value={newBizCoverImage}
+                        onChange={(e) => setNewBizCoverImage(e.target.value)}
+                        style={{
+                          flex: 1,
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                      <label
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.55rem 0.85rem",
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#044324",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        <Upload size={14} /> Upload Banner
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: "none" }}
+                          onChange={(e) => handleSingleImageUpload(e, setNewBizCoverImage)}
+                        />
+                      </label>
+                    </div>
+                    {newBizCoverImage && (
+                      <div style={{ marginTop: "0.5rem", position: "relative", width: "100%", height: "130px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                        <img src={newBizCoverImage} alt="Cover Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        <button
+                          type="button"
+                          onClick={() => setNewBizCoverImage("")}
+                          title="Remove Cover Image"
+                          style={{
+                            position: "absolute",
+                            top: "6px",
+                            right: "6px",
+                            background: "rgba(0,0,0,0.65)",
+                            color: "#ffffff",
+                            border: "none",
+                            borderRadius: "50%",
+                            width: "22px",
+                            height: "22px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Business Logo */}
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                      Business Logo / Profile Icon
+                    </label>
+                    <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                      <input
+                        type="text"
+                        placeholder="Logo URL or upload square image..."
+                        value={newBizLogo}
+                        onChange={(e) => setNewBizLogo(e.target.value)}
+                        style={{
+                          flex: 1,
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                      <label
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.55rem 0.85rem",
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#044324",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        <Upload size={14} /> Upload Logo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: "none" }}
+                          onChange={(e) => handleSingleImageUpload(e, setNewBizLogo)}
+                        />
+                      </label>
+                    </div>
+                    {newBizLogo && (
+                      <div style={{ marginTop: "0.5rem", display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                        <div style={{ position: "relative", width: "64px", height: "64px", borderRadius: "8px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                          <img src={newBizLogo} alt="Logo Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          <button
+                            type="button"
+                            onClick={() => setNewBizLogo("")}
+                            title="Remove Logo"
+                            style={{
+                              position: "absolute",
+                              top: "2px",
+                              right: "2px",
+                              background: "rgba(0,0,0,0.65)",
+                              color: "#ffffff",
+                              border: "none",
+                              borderRadius: "50%",
+                              width: "18px",
+                              height: "18px",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                            }}
+                          >
+                            <X size={11} />
+                          </button>
+                        </div>
+                        <span style={{ fontSize: "0.75rem", color: "#64748b" }}>Displayed on listing badges & directory search cards</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Photo Gallery */}
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
+                      <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                        Photo Gallery (Portfolio, Menu, Facilities)
+                      </label>
+                      <span style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                        {newBizGallery.length} photo{newBizGallery.length === 1 ? "" : "s"} added
+                      </span>
+                    </div>
+
+                    <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
+                      <input
+                        type="text"
+                        placeholder="Paste image URL..."
+                        value={newBizGalleryInput}
+                        onChange={(e) => setNewBizGalleryInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (newBizGalleryInput.trim()) {
+                              setNewBizGallery([...newBizGallery, newBizGalleryInput.trim()]);
+                              setNewBizGalleryInput("");
+                            }
+                          }
+                        }}
+                        style={{
+                          flex: 1,
+                          padding: "0.55rem 0.75rem",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          fontSize: "0.85rem",
+                          background: "#ffffff",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (newBizGalleryInput.trim()) {
+                            setNewBizGallery([...newBizGallery, newBizGalleryInput.trim()]);
+                            setNewBizGalleryInput("");
+                          }
+                        }}
+                        style={{
+                          padding: "0.55rem 0.85rem",
+                          background: "#f1f5f9",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#334155",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        <Plus size={14} /> Add URL
+                      </button>
+                      <label
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.55rem 0.85rem",
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#044324",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        <Upload size={14} /> Upload Photos
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          style={{ display: "none" }}
+                          onChange={(e) =>
+                            handleMultipleImageUpload(e, (urls) => {
+                              setNewBizGallery([...newBizGallery, ...urls]);
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    {newBizGallery.length > 0 && (
+                      <div
+                        style={{
+                          marginTop: "0.6rem",
+                          display: "grid",
+                          gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))",
+                          gap: "0.5rem",
+                          padding: "0.5rem",
+                          background: "#ffffff",
+                          borderRadius: "6px",
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
+                        {newBizGallery.map((imgUrl, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              position: "relative",
+                              height: "65px",
+                              borderRadius: "4px",
+                              overflow: "hidden",
+                              border: "1px solid #cbd5e1",
+                            }}
+                          >
+                            <img src={imgUrl} alt={`Gallery ${idx + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNewBizGallery(newBizGallery.filter((_, i) => i !== idx));
+                              }}
+                              title="Remove photo"
+                              style={{
+                                position: "absolute",
+                                top: "2px",
+                                right: "2px",
+                                background: "rgba(0,0,0,0.65)",
+                                color: "#ffffff",
+                                border: "none",
+                                borderRadius: "50%",
+                                width: "18px",
+                                height: "18px",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 {/* Submit Buttons */}
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
                   <button
@@ -3974,7 +5020,7 @@ export default function AdminPage() {
                     disabled={submittingBiz}
                     style={{
                       padding: "0.6rem 1.4rem",
-                      background: "#0284c7",
+                      background: "#044324",
                       color: "#ffffff",
                       border: "none",
                       borderRadius: "6px",
@@ -3993,6 +5039,398 @@ export default function AdminPage() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          MODAL: MANAGE BUSINESS MEDIA & IMAGES
+         ═══════════════════════════════════════════════════════ */}
+      {mediaModalBiz && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.65)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "8px",
+              width: "100%",
+              maxWidth: "640px",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              padding: "1.75rem",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "1.25rem",
+                paddingBottom: "0.75rem",
+                borderBottom: "1px solid #e2e8f0",
+              }}
+            >
+              <div>
+                <h3 style={{ fontSize: "1.25rem", fontWeight: 800, color: "#0f172a", margin: 0, display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <ImageIcon size={18} color="#044324" /> Manage Media: {mediaModalBiz.name}
+                </h3>
+                <p style={{ fontSize: "0.8rem", color: "#64748b", margin: 0 }}>
+                  Update storefront cover photo, official logo and public gallery
+                </p>
+              </div>
+              <button
+                onClick={() => setMediaModalBiz(null)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "#64748b",
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateBusinessMedia} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {/* Cover Banner */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Storefront Cover Banner
+                </label>
+                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <input
+                    type="text"
+                    placeholder="Enter image URL..."
+                    value={editBizCover}
+                    onChange={(e) => setEditBizCover(e.target.value)}
+                    style={{
+                      flex: 1,
+                      padding: "0.55rem 0.75rem",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.55rem 0.85rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      cursor: "pointer",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      color: "#044324",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Upload size={14} /> Upload Banner
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={(e) => handleSingleImageUpload(e, setEditBizCover)}
+                    />
+                  </label>
+                </div>
+                {editBizCover && (
+                  <div style={{ marginTop: "0.5rem", position: "relative", width: "100%", height: "130px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                    <img src={editBizCover} alt="Cover Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <button
+                      type="button"
+                      onClick={() => setEditBizCover("")}
+                      title="Remove image"
+                      style={{
+                        position: "absolute",
+                        top: "6px",
+                        right: "6px",
+                        background: "rgba(0,0,0,0.65)",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "50%",
+                        width: "22px",
+                        height: "22px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Business Logo */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Business Logo / Icon
+                </label>
+                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <input
+                    type="text"
+                    placeholder="Enter logo URL..."
+                    value={editBizLogo}
+                    onChange={(e) => setEditBizLogo(e.target.value)}
+                    style={{
+                      flex: 1,
+                      padding: "0.55rem 0.75rem",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.55rem 0.85rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      cursor: "pointer",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      color: "#044324",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Upload size={14} /> Upload Logo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={(e) => handleSingleImageUpload(e, setEditBizLogo)}
+                    />
+                  </label>
+                </div>
+                {editBizLogo && (
+                  <div style={{ marginTop: "0.5rem", display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                    <div style={{ position: "relative", width: "64px", height: "64px", borderRadius: "8px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                      <img src={editBizLogo} alt="Logo Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <button
+                        type="button"
+                        onClick={() => setEditBizLogo("")}
+                        title="Remove Logo"
+                        style={{
+                          position: "absolute",
+                          top: "2px",
+                          right: "2px",
+                          background: "rgba(0,0,0,0.65)",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "50%",
+                          width: "18px",
+                          height: "18px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                    <span style={{ fontSize: "0.75rem", color: "#64748b" }}>Profile avatar shown on public business cards</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Gallery Photos */}
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
+                  <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                    Photo Gallery Photos
+                  </label>
+                  <span style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                    {editBizGallery.length} photo{editBizGallery.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+
+                <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
+                  <input
+                    type="text"
+                    placeholder="Paste image URL..."
+                    value={editBizGalleryInput}
+                    onChange={(e) => setEditBizGalleryInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (editBizGalleryInput.trim()) {
+                          setEditBizGallery([...editBizGallery, editBizGalleryInput.trim()]);
+                          setEditBizGalleryInput("");
+                        }
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: "0.55rem 0.75rem",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editBizGalleryInput.trim()) {
+                        setEditBizGallery([...editBizGallery, editBizGalleryInput.trim()]);
+                        setEditBizGalleryInput("");
+                      }
+                    }}
+                    style={{
+                      padding: "0.55rem 0.85rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      cursor: "pointer",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      color: "#334155",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Plus size={14} /> Add URL
+                  </button>
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.55rem 0.85rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      cursor: "pointer",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      color: "#044324",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Upload size={14} /> Upload Photos
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      style={{ display: "none" }}
+                      onChange={(e) =>
+                        handleMultipleImageUpload(e, (urls) => {
+                          setEditBizGallery([...editBizGallery, ...urls]);
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+
+                {editBizGallery.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: "0.6rem",
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))",
+                      gap: "0.5rem",
+                      padding: "0.5rem",
+                      background: "#f8fafc",
+                      borderRadius: "6px",
+                      border: "1px solid #e2e8f0",
+                    }}
+                  >
+                    {editBizGallery.map((imgUrl, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          position: "relative",
+                          height: "65px",
+                          borderRadius: "4px",
+                          overflow: "hidden",
+                          border: "1px solid #cbd5e1",
+                        }}
+                      >
+                        <img src={imgUrl} alt={`Gallery ${idx + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditBizGallery(editBizGallery.filter((_, i) => i !== idx));
+                          }}
+                          title="Remove photo"
+                          style={{
+                            position: "absolute",
+                            top: "2px",
+                            right: "2px",
+                            background: "rgba(0,0,0,0.65)",
+                            color: "#ffffff",
+                            border: "none",
+                            borderRadius: "50%",
+                            width: "18px",
+                            height: "18px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <X size={11} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setMediaModalBiz(null)}
+                  style={{
+                    padding: "0.6rem 1.2rem",
+                    background: "#f1f5f9",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontWeight: 600,
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingMedia}
+                  style={{
+                    padding: "0.6rem 1.4rem",
+                    background: "#044324",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "6px",
+                    fontWeight: 700,
+                    fontSize: "0.85rem",
+                    cursor: savingMedia ? "not-allowed" : "pointer",
+                    opacity: savingMedia ? 0.7 : 1,
+                  }}
+                >
+                  {savingMedia ? "Saving..." : "Save Media Photos"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

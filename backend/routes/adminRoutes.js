@@ -9,6 +9,7 @@ const {
   deleteBusinessAdmin,
   getUsersAdmin,
   createCategory,
+  updateCategory,
   deleteCategory,
   getLeadsAdmin,
   getActivityLogsAdmin,
@@ -29,6 +30,7 @@ router.get('/users', getUsersAdmin);
 router.get('/leads', getLeadsAdmin);
 router.get('/activity-logs', getActivityLogsAdmin);
 router.post('/categories', createCategory);
+router.put('/categories/:id', updateCategory);
 router.delete('/categories/:id', deleteCategory);
 
 module.exports = router;
