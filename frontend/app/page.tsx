@@ -170,90 +170,59 @@ function HomePageContent() {
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>
       {/* ═══════════════════════════════════════════════════════════
-          1. HERO SECTION WITH LUXURY FOREST & LIME GLOW
+          1. AUTHENTIC SERVICE-ORIENTED HERO SECTION (DARK FOREST)
           ═══════════════════════════════════════════════════════════ */}
       <section
         style={{
           position: "relative",
-          background: "linear-gradient(135deg, #011a0e 0%, #032b17 45%, #044324 100%)",
+          backgroundImage: "linear-gradient(180deg, rgba(2, 28, 14, 0.85) 0%, rgba(3, 38, 20, 0.88) 55%, rgba(1, 18, 9, 0.96) 100%), url('/hero-bg.jpg')",
+          backgroundSize: "cover",
+          backgroundPosition: "center 38%",
+          backgroundRepeat: "no-repeat",
           color: "#ffffff",
-          paddingTop: "4.5rem",
-          paddingBottom: "5.5rem",
+          paddingTop: "5.5rem",
+          paddingBottom: "6rem",
           overflow: "hidden",
         }}
       >
-        {/* Subtle Ambient Radial Glows */}
-        <div
-          style={{
-            position: "absolute",
-            top: "-15%",
-            right: "5%",
-            width: "500px",
-            height: "500px",
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(132, 204, 22, 0.16) 0%, transparent 70%)",
-            filter: "blur(40px)",
-            pointerEvents: "none",
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            bottom: "-20%",
-            left: "5%",
-            width: "450px",
-            height: "450px",
-            borderRadius: "50%",
-            background: "radial-gradient(circle, rgba(5, 150, 105, 0.2) 0%, transparent 70%)",
-            filter: "blur(50px)",
-            pointerEvents: "none",
-          }}
-        />
-
         <div className="container" style={{ position: "relative", zIndex: 2 }}>
-          <div style={{ maxWidth: "900px", margin: "0 auto", textAlign: "center" }}>
-            {/* Trust Pill */}
+          <div style={{ maxWidth: "880px", margin: "0 auto", textAlign: "center" }}>
+            {/* Verified Directory Tag */}
             <div
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: "0.6rem",
-                padding: "0.4rem 1.1rem",
+                gap: "0.5rem",
+                padding: "0.4rem 1rem",
                 borderRadius: "var(--radius-full)",
-                background: "rgba(255, 255, 255, 0.08)",
-                border: "1px solid rgba(132, 204, 22, 0.3)",
+                background: "rgba(0, 0, 0, 0.35)",
+                border: "1px solid rgba(255, 255, 255, 0.2)",
                 fontSize: "0.82rem",
-                color: "#d9f99d",
-                marginBottom: "1.5rem",
-                fontWeight: 700,
-                backdropFilter: "blur(8px)",
-                boxShadow: "0 2px 10px rgba(0,0,0,0.15)",
+                color: "#e2ece5",
+                marginBottom: "1.4rem",
+                fontWeight: 600,
+                letterSpacing: "0.02em",
+                backdropFilter: "blur(6px)",
               }}
             >
-              <span className="pulse-dot" />
+              <ShieldCheck size={15} color="#84cc16" />
               <span>Vishwaas Verified Directory • {selectedCity} &amp; 12 Karnataka Hubs</span>
             </div>
 
             {/* Main Headline */}
             <h1
               style={{
-                fontSize: "clamp(2.1rem, 5vw, 3.5rem)",
+                fontSize: "clamp(2rem, 4.5vw, 3.4rem)",
                 fontWeight: 800,
-                lineHeight: 1.15,
+                lineHeight: 1.18,
                 letterSpacing: "-0.025em",
-                marginBottom: "1.15rem",
+                marginBottom: "1.1rem",
                 color: "#ffffff",
+                textShadow: "0 2px 12px rgba(0, 0, 0, 0.5)",
               }}
             >
-              Find Trusted Services &amp; Verified Businesses in{" "}
-              <span
-                style={{
-                  background: "linear-gradient(135deg, #a3e635 0%, #84cc16 50%, #bef264 100%)",
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                  display: "inline-block",
-                }}
-              >
+              Find Trusted Local Services &amp; Verified Businesses in{" "}
+              <span style={{ color: "#84cc16" }}>
                 {selectedCity}
               </span>
             </h1>
@@ -261,12 +230,13 @@ function HomePageContent() {
             {/* Subtitle */}
             <p
               style={{
-                fontSize: "clamp(0.98rem, 2vw, 1.15rem)",
-                color: "#c4d9cb",
-                lineHeight: 1.65,
-                marginBottom: "2.5rem",
-                maxWidth: "740px",
-                margin: "0 auto 2.5rem",
+                fontSize: "clamp(0.95rem, 1.8vw, 1.12rem)",
+                color: "#d7e6dc",
+                lineHeight: 1.6,
+                maxWidth: "700px",
+                margin: "0 auto 2.4rem",
+                textShadow: "0 1px 4px rgba(0, 0, 0, 0.5)",
+                fontWeight: 400,
               }}
             >
               Direct 1-tap phone and WhatsApp access to verified hospitals, pure-veg restaurants, expert electricians, mechanics, and local stores. Zero middleman fees.
@@ -278,15 +248,15 @@ function HomePageContent() {
               style={{
                 background: "#ffffff",
                 borderRadius: "var(--radius-md)",
-                padding: "0.5rem",
-                boxShadow: "0 20px 40px -10px rgba(1, 26, 14, 0.45)",
+                padding: "0.45rem",
+                boxShadow: "0 14px 35px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.2)",
                 display: "flex",
                 flexWrap: "wrap",
                 alignItems: "center",
-                gap: "0.5rem",
-                maxWidth: "840px",
+                gap: "0.45rem",
+                maxWidth: "850px",
                 margin: "0 auto",
-                border: "2px solid rgba(132, 204, 22, 0.3)",
+                border: "1px solid rgba(255, 255, 255, 0.25)",
               }}
             >
               {/* 1. City Dropdown Selector */}
@@ -294,15 +264,15 @@ function HomePageContent() {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.5rem",
+                  gap: "0.45rem",
                   padding: "0.6rem 0.85rem",
                   background: "var(--surface-alt)",
                   borderRadius: "var(--radius-sm)",
                   flexShrink: 0,
-                  minWidth: "150px",
+                  minWidth: "155px",
                 }}
               >
-                <MapPin size={18} color="#65a30d" />
+                <MapPin size={17} color="#044324" />
                 <select
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
@@ -312,7 +282,7 @@ function HomePageContent() {
                     outline: "none",
                     background: "transparent",
                     color: "var(--primary)",
-                    fontSize: "0.92rem",
+                    fontSize: "0.9rem",
                     fontWeight: 700,
                     cursor: "pointer",
                     width: "100%",
@@ -337,7 +307,7 @@ function HomePageContent() {
                   padding: "0.6rem 0.75rem",
                 }}
               >
-                <Search size={20} color="#64748b" />
+                <Search size={18} color="#64748b" />
                 <input
                   type="text"
                   placeholder={`Search doctor, electrician, car garage, salon in ${selectedCity}...`}
@@ -348,7 +318,7 @@ function HomePageContent() {
                     border: "none",
                     outline: "none",
                     width: "100%",
-                    fontSize: "0.95rem",
+                    fontSize: "0.92rem",
                     color: "var(--text)",
                     background: "transparent",
                     fontFamily: "inherit",
@@ -377,7 +347,7 @@ function HomePageContent() {
                 className="desktop-only"
                 style={{
                   alignItems: "center",
-                  gap: "0.5rem",
+                  gap: "0.45rem",
                   padding: "0.6rem 0.85rem",
                   background: "var(--surface-alt)",
                   borderRadius: "var(--radius-sm)",
@@ -385,7 +355,7 @@ function HomePageContent() {
                   maxWidth: "180px",
                 }}
               >
-                <Layers size={16} color="#65a30d" />
+                <Layers size={16} color="#044324" />
                 <select
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
@@ -420,14 +390,14 @@ function HomePageContent() {
                 suppressHydrationWarning
                 style={{
                   padding: "0.75rem 1.6rem",
-                  fontSize: "0.95rem",
+                  fontSize: "0.92rem",
                   borderRadius: "var(--radius-sm)",
                   flexShrink: 0,
                   flexGrow: 1,
-                  maxWidth: "180px",
+                  maxWidth: "160px",
                 }}
               >
-                <Search size={17} /> Search
+                <Search size={16} /> Search
               </button>
             </form>
 
@@ -438,12 +408,12 @@ function HomePageContent() {
                 alignItems: "center",
                 justifyContent: "center",
                 flexWrap: "wrap",
-                gap: "0.5rem",
-                marginTop: "1.75rem",
+                gap: "0.45rem",
+                marginTop: "1.6rem",
               }}
             >
-              <span style={{ fontSize: "0.82rem", color: "#a4c4b0", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                <TrendingUp size={14} color="#84cc16" /> Popular Searches:
+              <span style={{ fontSize: "0.8rem", color: "#c1d5c9", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                <TrendingUp size={13} color="#84cc16" /> Popular Searches:
               </span>
               {[
                 { label: "🏥 Hospitals", cat: "healthcare-hospitals" },
@@ -461,24 +431,27 @@ function HomePageContent() {
                     document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
                   }}
                   style={{
-                    background: selectedCategory === pill.cat ? "var(--primary-accent)" : "rgba(255, 255, 255, 0.1)",
-                    border: "1px solid rgba(255, 255, 255, 0.2)",
+                    background: selectedCategory === pill.cat ? "#84cc16" : "rgba(0, 0, 0, 0.45)",
+                    border: "1px solid rgba(255, 255, 255, 0.25)",
                     borderRadius: "var(--radius-full)",
-                    color: "#ffffff",
+                    color: selectedCategory === pill.cat ? "#044324" : "#ffffff",
                     fontSize: "0.78rem",
                     fontWeight: 600,
                     padding: "0.3rem 0.75rem",
                     cursor: "pointer",
+                    backdropFilter: "blur(4px)",
                     transition: "all 0.15s ease",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "var(--primary-accent)";
-                    e.currentTarget.style.borderColor = "var(--primary-accent-bright)";
+                    if (selectedCategory !== pill.cat) {
+                      e.currentTarget.style.background = "rgba(255, 255, 255, 0.15)";
+                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.4)";
+                    }
                   }}
                   onMouseLeave={(e) => {
                     if (selectedCategory !== pill.cat) {
-                      e.currentTarget.style.background = "rgba(255, 255, 255, 0.1)";
-                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.2)";
+                      e.currentTarget.style.background = "rgba(0, 0, 0, 0.45)";
+                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.25)";
                     }
                   }}
                 >
