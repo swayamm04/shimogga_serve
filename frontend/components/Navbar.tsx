@@ -132,32 +132,13 @@ export default function Navbar() {
       {/* ── Main Sticky Header ── */}
       <header className={`navbar${scrolled ? " scrolled" : ""}`}>
         <div className="container navbar-inner">
-          {/* Brand Logo with Karnataka City Tag */}
+          {/* Brand Logo */}
           <Link href="/" className="navbar-brand">
             <img
               src="/logo.png"
               alt="Vishwaas - Verified Local Services"
               className="navbar-brand-logo"
             />
-            <div
-              className="desktop-only"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.35rem",
-                padding: "0.22rem 0.65rem",
-                background: "var(--primary-accent-light)",
-                border: "1px solid var(--primary-accent-subtle)",
-                borderRadius: "var(--radius-full)",
-                fontSize: "0.72rem",
-                fontWeight: 800,
-                color: "var(--primary)",
-                letterSpacing: "0.02em",
-              }}
-            >
-              <span className="pulse-dot" />
-              <span>{selectedCity}</span>
-            </div>
           </Link>
 
           {/* Navigation Links */}
@@ -397,7 +378,7 @@ export default function Navbar() {
               <img
                 src="/logo.png"
                 alt="Vishwaas"
-                style={{ height: "34px", width: "auto", objectFit: "contain" }}
+                style={{ height: "44px", width: "auto", objectFit: "contain" }}
               />
               <span
                 style={{

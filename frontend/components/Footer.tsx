@@ -41,7 +41,7 @@ export default function Footer() {
                 <img
                   src="/logo.png"
                   alt="Vishwaas"
-                  style={{ height: "36px", width: "auto", objectFit: "contain", display: "block" }}
+                  style={{ height: "46px", width: "auto", objectFit: "contain", display: "block" }}
                 />
               </Link>
             </div>

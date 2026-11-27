@@ -138,7 +138,7 @@ body {
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
-  height: 4.5rem;
+  height: 4.85rem;
   display: flex;
   align-items: center;
   transition: all 0.2s ease;
@@ -159,21 +159,26 @@ body {
   gap: 0.75rem;
   text-decoration: none;
   color: var(--text);
+  padding: 0.2rem 0;
 }
 .navbar-brand-logo {
-  height: 42px;
+  height: 56px;
   width: auto;
-  max-width: 190px;
+  max-width: 240px;
   object-fit: contain;
   display: block;
+  transition: transform 0.2s ease;
+}
+.navbar-brand:hover .navbar-brand-logo {
+  transform: scale(1.02);
 }
 @media (max-width: 640px) {
   .navbar {
-    height: 4rem;
+    height: 4.25rem;
   }
   .navbar-brand-logo {
-    height: 36px;
-    max-width: 150px;
+    height: 44px;
+    max-width: 180px;
   }
 }
 
