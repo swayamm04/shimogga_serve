@@ -162,7 +162,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
             borderRadius: "var(--radius-md)",
             border: "1px solid var(--border)",
             boxShadow: "var(--shadow-md)",
-            padding: "1.75rem",
+            padding: "clamp(1.2rem, 3vw, 1.75rem)",
             marginTop: "-50px",
             position: "relative",
             zIndex: 10,
@@ -170,10 +170,10 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
             flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: "1.5rem",
+            gap: "1.25rem",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flex: "1 1 340px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flex: "1 1 260px", minWidth: 0 }}>
             <div
               style={{
                 width: "88px",
@@ -193,7 +193,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
               />
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                 <span
                   style={{
@@ -214,7 +214,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
               </div>
 
               {/* Primary SEO Heading */}
-              <h1 style={{ fontSize: "clamp(1.5rem, 3.5vw, 2rem)", fontWeight: 800, color: "var(--primary)", marginTop: "0.25rem", lineHeight: 1.25 }}>
+              <h1 style={{ fontSize: "clamp(1.35rem, 3.5vw, 2rem)", fontWeight: 800, color: "var(--primary)", marginTop: "0.25rem", lineHeight: 1.25, wordBreak: "break-word" }}>
                 {business.name}
               </h1>
 
@@ -236,7 +236,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem", alignItems: "center" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem", alignItems: "center", width: "100%", maxWidth: "460px" }}>
             <a
               href={`tel:${business.contact?.phone || "+919448100001"}`}
               onClick={() => handleTrackAction("call")}
@@ -297,10 +297,8 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
 
         {/* ── Main Layout: Details & Sidebar (Responsive Grid) ── */}
         <div
+          className="business-detail-grid"
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-            gap: "1.75rem",
             marginTop: "1.75rem",
           }}
         >

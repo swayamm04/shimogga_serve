@@ -212,8 +212,9 @@ export default function Navbar() {
 
           {/* Action CTAs */}
           <div className="navbar-actions">
-            {/* Quick City Dropdown Pill */}
+            {/* Quick City Dropdown Pill (Desktop/Tablet - Mobile uses Drawer City Grid) */}
             <div
+              className="header-city-pill"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -347,7 +348,7 @@ export default function Navbar() {
         <div
           style={{
             position: "fixed",
-            top: "4rem",
+            top: "4.25rem",
             left: 0,
             right: 0,
             bottom: 0,

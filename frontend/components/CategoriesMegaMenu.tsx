@@ -361,28 +361,9 @@ export default function CategoriesMegaMenu({
         </div>
 
         {/* ── BODY: LEFT SIDEBAR & RIGHT SUBCATEGORIES ── */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(250px, 280px) 1fr",
-            flexGrow: 1,
-            overflow: "hidden",
-            minHeight: "380px",
-          }}
-        >
+        <div className="megamenu-body">
           {/* Left Hero Sidebar with Professional Photography Background */}
-          <div
-            style={{
-              position: "relative",
-              color: "#ffffff",
-              padding: "2rem 1.6rem",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "flex-end",
-              overflow: "hidden",
-              minHeight: "380px",
-            }}
-          >
+          <div className="megamenu-sidebar">
             {/* Background Category Image */}
             <img
               src={activeCategory.image}
@@ -453,15 +434,7 @@ export default function CategoriesMegaMenu({
           </div>
 
           {/* Right Subcategories Grid */}
-          <div
-            style={{
-              padding: "1.75rem 2rem",
-              background: "#ffffff",
-              overflowY: "auto",
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
+          <div className="megamenu-content">
             {/* Header: Title + Close Button */}
             <div
               style={{
@@ -520,14 +493,7 @@ export default function CategoriesMegaMenu({
             </div>
 
             {/* Subcategory Pills/Buttons Grid */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-                gap: "0.75rem",
-                alignContent: "start",
-              }}
-            >
+            <div className="megamenu-subcategories">
               {activeCategory.subcategories.map((sub, idx) => (
                 <button
                   key={idx}

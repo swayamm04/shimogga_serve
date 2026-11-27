@@ -970,25 +970,9 @@ export default function AdminPage() {
       }}
     >
       {/* ═══════════════════════════════════════════════════════
-          LEFT SIDEBAR (Fixed, Steady & Immovable)
+          LEFT SIDEBAR (Fixed on Desktop, Fluid on Mobile)
          ═══════════════════════════════════════════════════════ */}
-      <aside
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          bottom: 0,
-          width: "250px",
-          height: "100vh",
-          background: "#0c1523",
-          color: "#94a3b8",
-          display: "flex",
-          flexDirection: "column",
-          borderRight: "1px solid rgba(255, 255, 255, 0.06)",
-          zIndex: 50,
-          overflow: "hidden",
-        }}
-      >
+      <aside className="admin-sidebar">
         {/* Brand Logo Header */}
         <div
           style={{
@@ -1328,18 +1312,9 @@ export default function AdminPage() {
       </aside>
 
       {/* ═══════════════════════════════════════════════════════
-          RIGHT MAIN WRAPPER (Scrollable with Fixed Sidebar)
+          RIGHT MAIN WRAPPER (Fluid on Mobile, Offset on Desktop)
          ═══════════════════════════════════════════════════════ */}
-      <div
-        style={{
-          marginLeft: "250px",
-          width: "calc(100% - 250px)",
-          minHeight: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          minWidth: 0,
-        }}
-      >
+      <div className="admin-main-wrap">
         {/* Top Header System Bar (Sticky) */}
         <header
           style={{
@@ -1446,14 +1421,7 @@ export default function AdminPage() {
           {/* ═══════════════════════════════════════════════════════
               ROW OF 6 STAT CARDS (Real Project Content & Metrics)
              ═══════════════════════════════════════════════════════ */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
-              gap: "1rem",
-              marginBottom: "2rem",
-            }}
-          >
+          <div className="admin-stat-cards">
             {/* 1. PENDING INQUIRIES */}
             <div
               onClick={() => setActiveTab("enquiries")}

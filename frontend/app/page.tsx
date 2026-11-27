@@ -180,8 +180,7 @@ function HomePageContent() {
           backgroundPosition: "center 38%",
           backgroundRepeat: "no-repeat",
           color: "#ffffff",
-          paddingTop: "5.5rem",
-          paddingBottom: "6rem",
+          padding: "clamp(3.2rem, 6vw, 5.5rem) 0 clamp(3.5rem, 7vw, 6rem)",
           overflow: "hidden",
         }}
       >
@@ -245,33 +244,10 @@ function HomePageContent() {
             {/* ── RESPONSIVE UNIFIED SEARCH BAR ── */}
             <form
               onSubmit={handleHeroSearch}
-              style={{
-                background: "#ffffff",
-                borderRadius: "var(--radius-md)",
-                padding: "0.45rem",
-                boxShadow: "0 14px 35px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.2)",
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: "0.45rem",
-                maxWidth: "850px",
-                margin: "0 auto",
-                border: "1px solid rgba(255, 255, 255, 0.25)",
-              }}
+              className="hero-search-form"
             >
               {/* 1. City Dropdown Selector */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.45rem",
-                  padding: "0.6rem 0.85rem",
-                  background: "var(--surface-alt)",
-                  borderRadius: "var(--radius-sm)",
-                  flexShrink: 0,
-                  minWidth: "155px",
-                }}
-              >
+              <div className="hero-search-city">
                 <MapPin size={17} color="#044324" />
                 <select
                   value={selectedCity}
@@ -298,15 +274,7 @@ function HomePageContent() {
               </div>
 
               {/* 2. Keyword Search Input */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.6rem",
-                  flex: "1 1 240px",
-                  padding: "0.6rem 0.75rem",
-                }}
-              >
+              <div className="hero-search-input-wrap">
                 <Search size={18} color="#64748b" />
                 <input
                   type="text"
@@ -386,16 +354,8 @@ function HomePageContent() {
               {/* 4. Action Button */}
               <button
                 type="submit"
-                className="btn-primary"
+                className="btn-primary hero-search-btn"
                 suppressHydrationWarning
-                style={{
-                  padding: "0.75rem 1.6rem",
-                  fontSize: "0.92rem",
-                  borderRadius: "var(--radius-sm)",
-                  flexShrink: 0,
-                  flexGrow: 1,
-                  maxWidth: "160px",
-                }}
               >
                 <Search size={16} /> Search
               </button>
@@ -475,14 +435,7 @@ function HomePageContent() {
         }}
       >
         <div className="container">
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: "1.25rem",
-              textAlign: "center",
-            }}
-          >
+          <div className="stats-grid">
             <div>
               <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "var(--primary)" }}>
                 1,500+
@@ -567,13 +520,7 @@ function HomePageContent() {
             </button>
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
-              gap: "0.85rem",
-            }}
-          >
+          <div className="categories-grid">
             {displayCategories.map((cat, idx) => {
               const IconComp = cat.icon;
               const isSelected = selectedCategory === cat.slug;
@@ -876,13 +823,7 @@ function HomePageContent() {
               </button>
             </div>
           ) : (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
-                gap: "1.75rem",
-              }}
-            >
+            <div className="business-grid">
               {businesses.map((biz) => (
                 <div
                   key={biz._id}
