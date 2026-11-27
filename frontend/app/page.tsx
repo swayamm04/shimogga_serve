@@ -187,35 +187,24 @@ function HomePageContent() {
         <div className="container" style={{ position: "relative", zIndex: 2 }}>
           <div style={{ maxWidth: "880px", margin: "0 auto", textAlign: "center" }}>
             {/* Verified Directory Tag */}
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                padding: "0.4rem 1rem",
-                borderRadius: "var(--radius-full)",
-                background: "rgba(0, 0, 0, 0.35)",
-                border: "1px solid rgba(255, 255, 255, 0.2)",
-                fontSize: "0.82rem",
-                color: "#e2ece5",
-                marginBottom: "1.4rem",
-                fontWeight: 600,
-                letterSpacing: "0.02em",
-                backdropFilter: "blur(6px)",
-              }}
-            >
-              <ShieldCheck size={15} color="#84cc16" />
-              <span>Vishwaas Verified Directory • {selectedCity} &amp; 12 Karnataka Hubs</span>
+            <div className="hero-badge">
+              <ShieldCheck size={14} color="#84cc16" />
+              <span className="desktop-only">
+                Vishwaas Verified Directory • {selectedCity} &amp; 12 Karnataka Hubs
+              </span>
+              <span className="mobile-only" style={{ whiteSpace: "nowrap" }}>
+                Verified Directory • {selectedCity} &amp; 12 Hubs
+              </span>
             </div>
 
             {/* Main Headline */}
             <h1
               style={{
-                fontSize: "clamp(2rem, 4.5vw, 3.4rem)",
+                fontSize: "clamp(1.65rem, 4.2vw, 3.4rem)",
                 fontWeight: 800,
-                lineHeight: 1.18,
+                lineHeight: 1.2,
                 letterSpacing: "-0.025em",
-                marginBottom: "1.1rem",
+                marginBottom: "0.85rem",
                 color: "#ffffff",
                 textShadow: "0 2px 12px rgba(0, 0, 0, 0.5)",
               }}
@@ -229,11 +218,11 @@ function HomePageContent() {
             {/* Subtitle */}
             <p
               style={{
-                fontSize: "clamp(0.95rem, 1.8vw, 1.12rem)",
+                fontSize: "clamp(0.85rem, 1.8vw, 1.1rem)",
                 color: "#d7e6dc",
-                lineHeight: 1.6,
+                lineHeight: 1.55,
                 maxWidth: "700px",
-                margin: "0 auto 2.4rem",
+                margin: "0 auto clamp(1.2rem, 3vw, 2.2rem)",
                 textShadow: "0 1px 4px rgba(0, 0, 0, 0.5)",
                 fontWeight: 400,
               }}
@@ -362,16 +351,7 @@ function HomePageContent() {
             </form>
 
             {/* Popular Fast-Filter Tags */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexWrap: "wrap",
-                gap: "0.45rem",
-                marginTop: "1.6rem",
-              }}
-            >
+            <div className="hero-popular-tags">
               <span style={{ fontSize: "0.8rem", color: "#c1d5c9", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
                 <TrendingUp size={13} color="#84cc16" /> Popular Searches:
               </span>
