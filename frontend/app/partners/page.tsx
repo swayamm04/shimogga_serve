@@ -3,8 +3,14 @@ import Link from "next/link";
 import { Building2, TrendingUp, CheckCircle2, Phone, ShieldCheck, ArrowRight } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Merchant Partner Network | Shivamogga Services",
-  description: "Join the verified merchant network in Shivamogga. List your clinic, restaurant, repair service, or store to receive direct calls, WhatsApp leads, and Google ranking priority.",
+  title: "Merchant Partner Network",
+  description:
+    "Join the Vishwaas verified merchant network across Shivamogga and Karnataka. List your clinic, restaurant, repair service, or store to receive direct calls, WhatsApp leads, and priority local search visibility.",
+  openGraph: {
+    title: "Merchant Partner Network | Vishwaas",
+    description:
+      "Get verified local visibility, direct phone calls, and customer inquiries across Karnataka with zero commission fees.",
+  },
 };
 
 const steps = [
@@ -61,22 +67,22 @@ export default function PartnersPage() {
   return (
     <div style={{ background: "#f8fafc", minHeight: "100vh", paddingBottom: "5rem" }}>
       {/* ── Hero ── */}
-      <section style={{ background: "#0f2942", color: "#ffffff", padding: "4rem 0", borderBottom: "1px solid #1e3a5f" }}>
+      <section style={{ background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)", color: "#ffffff", padding: "4rem 0", borderBottom: "1px solid rgba(132, 204, 22, 0.2)" }}>
         <div className="container" style={{ maxWidth: "860px", textAlign: "center" }}>
-          <span style={{ fontSize: "0.8rem", color: "#fdba74", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <span style={{ fontSize: "0.8rem", color: "#84cc16", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             MERCHANT PARTNERSHIP PROGRAM
           </span>
-          <h1 style={{ fontSize: "2.3rem", fontWeight: 800, marginTop: "0.5rem", color: "#ffffff" }}>
-            Grow Your Local Business in Shivamogga
+          <h1 style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.3rem)", fontWeight: 800, marginTop: "0.5rem", color: "#ffffff" }}>
+            Grow Your Local Business with Vishwaas
           </h1>
-          <p style={{ color: "#cbd5e1", fontSize: "1.05rem", lineHeight: 1.6, marginTop: "0.85rem" }}>
-            Get verified local visibility, direct phone calls, and customer inquiries across Gandhi Bazaar, Durgigudi, Kuvempu Road, and all Shivamogga localities.
+          <p style={{ color: "#d7e6dc", fontSize: "1.02rem", lineHeight: 1.6, marginTop: "0.85rem" }}>
+            Get verified local visibility, direct phone calls, and customer inquiries across Shivamogga and 12 Karnataka business hubs.
           </p>
           <div style={{ marginTop: "1.75rem", display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
             <Link href="/auth/register-business" className="btn-primary" style={{ padding: "0.75rem 1.6rem" }}>
               Register Your Business
             </Link>
-            <Link href="/services" className="btn-secondary" style={{ padding: "0.75rem 1.4rem" }}>
+            <Link href="/#businesses" className="btn-secondary" style={{ padding: "0.75rem 1.4rem" }}>
               Explore Directory
             </Link>
           </div>
@@ -84,27 +90,27 @@ export default function PartnersPage() {
       </section>
 
       {/* ── How it Works ── */}
-      <section style={{ padding: "4rem 0", background: "#ffffff", borderBottom: "1px solid #e2e8f0" }}>
+      <section style={{ padding: "4rem 0", background: "#ffffff", borderBottom: "1px solid var(--border)" }}>
         <div className="container" style={{ maxWidth: "960px" }}>
           <div style={{ textAlign: "center", marginBottom: "2.5rem" }}>
-            <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#ea580c", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--primary-accent-hover)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
               ONBOARDING PROCESS
             </span>
-            <h2 style={{ fontSize: "1.75rem", fontWeight: 800, color: "#0f172a", marginTop: "0.2rem" }}>
+            <h2 style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem" }}>
               Get Listed in 4 Simple Steps
             </h2>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1.25rem" }}>
             {steps.map((s) => (
-              <div key={s.num} style={{ background: "#f8fafc", padding: "1.5rem", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "#ea580c", marginBottom: "0.5rem" }}>
+              <div key={s.num} style={{ background: "var(--surface-alt)", padding: "1.5rem", borderRadius: "10px", border: "1px solid var(--border)" }}>
+                <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "var(--primary-accent-hover)", marginBottom: "0.5rem" }}>
                   {s.num}
                 </div>
-                <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "#0f172a", marginBottom: "0.4rem" }}>
+                <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "var(--primary)", marginBottom: "0.4rem" }}>
                   {s.title}
                 </h3>
-                <p style={{ color: "#64748b", fontSize: "0.85rem", lineHeight: 1.6 }}>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", lineHeight: 1.6 }}>
                   {s.desc}
                 </p>
               </div>
@@ -114,14 +120,14 @@ export default function PartnersPage() {
       </section>
 
       {/* ── Benefits ── */}
-      <section style={{ padding: "4rem 0" }}>
+      <section style={{ padding: "4rem 0", background: "var(--bg)" }}>
         <div className="container" style={{ maxWidth: "960px" }}>
           <div style={{ textAlign: "center", marginBottom: "2.5rem" }}>
-            <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#ea580c", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--primary-accent-hover)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
               COMMERCIAL ADVANTAGES
             </span>
-            <h2 style={{ fontSize: "1.75rem", fontWeight: 800, color: "#0f172a", marginTop: "0.2rem" }}>
-              Why List with Shivamogga Services?
+            <h2 style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem" }}>
+              Why List with Vishwaas?
             </h2>
           </div>
 

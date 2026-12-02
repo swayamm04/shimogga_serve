@@ -3,8 +3,9 @@ import Link from "next/link";
 import { ShieldCheck, Phone, CheckCircle2, AlertCircle, MapPin, Eye } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Safety & Verification Standards | Shivamogga Services",
-  description: "Learn how Shivamogga Services verifies local merchants, ensures physical presence in Shivamogga, and protects consumer integrity.",
+  title: "Safety & Verification Standards",
+  description:
+    "Learn how Vishwaas verifies local merchants, confirms physical business locations across Karnataka, and protects consumer trust.",
 };
 
 const safetyStandards = [
@@ -38,16 +39,16 @@ export default function SafetyPage() {
   return (
     <div style={{ background: "#f8fafc", minHeight: "100vh", paddingBottom: "5rem" }}>
       {/* ── Hero ── */}
-      <section style={{ background: "#0f2942", color: "#ffffff", padding: "4rem 0", borderBottom: "1px solid #1e3a5f" }}>
+      <section style={{ background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)", color: "#ffffff", padding: "4rem 0", borderBottom: "1px solid rgba(132, 204, 22, 0.2)" }}>
         <div className="container" style={{ maxWidth: "860px", textAlign: "center" }}>
-          <span style={{ fontSize: "0.8rem", color: "#fdba74", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <span style={{ fontSize: "0.8rem", color: "#84cc16", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             CONSUMER PROTECTION &amp; TRUST
           </span>
-          <h1 style={{ fontSize: "2.3rem", fontWeight: 800, marginTop: "0.5rem", color: "#ffffff" }}>
+          <h1 style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.3rem)", fontWeight: 800, marginTop: "0.5rem", color: "#ffffff" }}>
             Verification &amp; Safety Standards
           </h1>
-          <p style={{ color: "#cbd5e1", fontSize: "1.05rem", lineHeight: 1.6, marginTop: "0.85rem" }}>
-            How Shivamogga Services verifies local merchants, audits public emergency contacts, and safeguards citizen trust.
+          <p style={{ color: "#d7e6dc", fontSize: "1.02rem", lineHeight: 1.6, marginTop: "0.85rem" }}>
+            How Vishwaas verifies local merchants, audits public emergency contacts, and safeguards citizen trust.
           </p>
         </div>
       </section>

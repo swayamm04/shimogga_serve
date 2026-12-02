@@ -13,8 +13,13 @@ exports.createLead = async (req, res) => {
     }
 
     const business = await Business.findById(businessId);
-    if (!business) {
-      return res.status(404).json({ success: false, message: 'Business not found' });
+    if (
+      !business ||
+      business.status !== 'approved' ||
+      business.subscription?.status === 'expired' ||
+      new Date(business.subscription?.expiryDate) <= new Date()
+    ) {
+      return res.status(404).json({ success: false, message: 'Business listing is unavailable or subscription has expired' });
     }
 
     const lead = await Lead.create({

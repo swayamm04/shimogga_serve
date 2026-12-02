@@ -3,22 +3,23 @@ import Link from "next/link";
 import { CheckCircle2, ShieldCheck, Mail } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Merchant & User Data Deletion | Shivamogga Services",
-  description: "Request deletion of your merchant listing, customer account, or personal data from Shivamogga Services.",
+  title: "Merchant & User Data Deletion",
+  description:
+    "Request deletion of your merchant listing, customer account, or personal data from Vishwaas Verified Directory.",
 };
 
 export default function DataDeletionPage() {
   return (
-    <div style={{ background: "#f8fafc", minHeight: "100vh", paddingBottom: "5rem" }}>
-      <section style={{ background: "#0f2942", color: "#ffffff", padding: "3.5rem 0", borderBottom: "1px solid #1e3a5f" }}>
+    <div style={{ background: "var(--bg)", minHeight: "100vh", paddingBottom: "5rem" }}>
+      <section style={{ background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)", color: "#ffffff", padding: "3.5rem 0", borderBottom: "1px solid rgba(132, 204, 22, 0.2)" }}>
         <div className="container" style={{ maxWidth: "860px", textAlign: "center" }}>
-          <span style={{ fontSize: "0.8rem", color: "#fdba74", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <span style={{ fontSize: "0.8rem", color: "#84cc16", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             PRIVACY &amp; DATA RIGHTS
           </span>
-          <h1 style={{ fontSize: "2.2rem", fontWeight: 800, marginTop: "0.4rem", color: "#ffffff" }}>
+          <h1 style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.2rem)", fontWeight: 800, marginTop: "0.4rem", color: "#ffffff" }}>
             Data Deletion &amp; Listing Removal
           </h1>
-          <p style={{ color: "#cbd5e1", fontSize: "0.95rem", marginTop: "0.5rem" }}>
+          <p style={{ color: "#d7e6dc", fontSize: "0.95rem", marginTop: "0.5rem" }}>
             Merchants and citizens have the right to request full removal of their profiles and personal records.
           </p>
         </div>

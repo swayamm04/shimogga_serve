@@ -480,79 +480,65 @@ body {
 }
 
 /* ── Hero Search Responsive ── */
+.hero-search-wrapper {
+  position: relative;
+  max-width: 780px;
+  width: 100%;
+  margin: 0 auto;
+  z-index: 30;
+}
+
 .hero-search-form {
   background: #ffffff;
   border-radius: var(--radius-md);
-  padding: 0.45rem;
+  padding: 0.45rem 0.55rem 0.45rem 0.75rem;
   box-shadow: 0 14px 35px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.2);
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.45rem;
-  max-width: 850px;
-  margin: 0 auto;
-  border: 1px solid rgba(255, 255, 255, 0.25);
   width: 100%;
-}
-
-.hero-search-city {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.6rem 0.85rem;
-  background: var(--surface-alt);
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-  min-width: 155px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .hero-search-input-wrap {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  flex: 1 1 240px;
-  padding: 0.6rem 0.75rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.6rem 0.5rem;
 }
 
-.hero-search-btn {
-  padding: 0.75rem 1.6rem;
-  font-size: 0.92rem;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-  flex-grow: 1;
-  max-width: 160px;
+.hero-suggestions-dropdown {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-md);
+  box-shadow: 0 20px 45px -10px rgba(2, 28, 14, 0.35), 0 4px 12px rgba(15, 23, 42, 0.1);
+  text-align: left;
+  overflow: hidden;
+  max-height: 410px;
+  overflow-y: auto;
+  z-index: 50;
 }
 
 @media (max-width: 640px) {
   .hero-search-form {
-    flex-direction: column !important;
-    padding: 0.45rem !important;
+    flex-direction: row !important;
+    padding: 0.35rem !important;
     gap: 0.35rem !important;
     border-radius: var(--radius-sm) !important;
     max-width: 100% !important;
     box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45) !important;
   }
-  .hero-search-city {
-    width: 100% !important;
-    min-width: 0 !important;
-    flex: 0 0 auto !important;
-    height: 38px !important;
-    padding: 0.35rem 0.65rem !important;
-    border-radius: 8px !important;
-    background: var(--surface-alt) !important;
-  }
-  .hero-search-city select {
-    font-size: 0.82rem !important;
-    font-weight: 700 !important;
-  }
-  .hero-search-city svg {
-    width: 15px !important;
-    height: 15px !important;
-  }
   .hero-search-input-wrap {
-    width: 100% !important;
+    width: auto !important;
     min-width: 0 !important;
-    flex: 0 0 auto !important;
+    flex: 1 1 auto !important;
     height: 40px !important;
     min-height: 40px !important;
     max-height: 40px !important;
@@ -570,20 +556,8 @@ body {
     width: 15px !important;
     height: 15px !important;
   }
-  .hero-search-btn {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 38px !important;
-    height: 38px !important;
-    padding: 0.45rem 1rem !important;
-    font-size: 0.88rem !important;
-    font-weight: 700 !important;
-    border-radius: 8px !important;
-    flex: 0 0 auto !important;
-  }
-  .hero-search-btn svg {
-    width: 15px !important;
-    height: 15px !important;
+  .hero-suggestions-dropdown {
+    max-height: 330px;
   }
 }
 
@@ -628,13 +602,55 @@ body {
 /* ── Categories Showcase Responsive Grid ── */
 .categories-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 1.25rem 0.85rem;
+}
+.category-tile-btn {
+  background: transparent;
+  border: none;
+  padding: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.category-tile-btn:hover {
+  transform: translateY(-4px);
+}
+.category-icon-box {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px -6px rgba(4, 67, 36, 0.12), 0 2px 5px rgba(15, 23, 42, 0.05);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.category-tile-btn:hover .category-icon-box {
+  border-color: var(--primary-accent);
+  background: #f0fdf4;
+  box-shadow: 0 12px 22px -6px rgba(4, 67, 36, 0.2), 0 3px 6px rgba(132, 204, 22, 0.18);
+}
+.category-tile-btn.is-active .category-icon-box {
+  background: #044324;
+  border-color: #84cc16;
+  box-shadow: 0 12px 24px -6px rgba(4, 67, 36, 0.35);
 }
 @media (max-width: 540px) {
   .categories-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 0.6rem !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 1rem 0.5rem !important;
+  }
+  .category-icon-box {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
   }
 }
 
@@ -706,18 +722,18 @@ body {
 /* ── Admin Dashboard Stat Cards Responsive ── */
 .admin-stat-cards {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 1rem;
   margin-bottom: 2rem;
 }
 @media (max-width: 1100px) {
   .admin-stat-cards {
-    grid-template-columns: repeat(3, 1fr) !important;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important;
   }
 }
 @media (max-width: 640px) {
   .admin-stat-cards {
-    grid-template-columns: repeat(2, 1fr) !important;
+    grid-template-columns: 1fr !important;
     gap: 0.6rem !important;
   }
 }
@@ -729,13 +745,20 @@ body {
   bottom: 0;
   width: 250px;
   height: 100vh;
-  background: #0c1523;
-  color: #94a3b8;
+  background: linear-gradient(180deg, #022c17 0%, #011a0e 100%);
+  color: #a7c4b3;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(132, 204, 22, 0.14);
   z-index: 50;
   overflow: hidden;
+  transition: width 0.2s ease, transform 0.2s ease;
+}
+
+.admin-sidebar.collapsed {
+  width: 0;
+  border-right: none;
+  pointer-events: none;
 }
 
 .admin-main-wrap {
@@ -745,6 +768,12 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  transition: margin-left 0.2s ease, width 0.2s ease;
+}
+
+.admin-main-wrap.sidebar-collapsed {
+  margin-left: 0;
+  width: 100%;
 }
 
 @media (max-width: 900px) {
@@ -753,9 +782,15 @@ body {
     width: 100% !important;
     height: auto !important;
   }
+  .admin-sidebar.collapsed {
+    display: none !important;
+  }
   .admin-main-wrap {
     margin-left: 0 !important;
     width: 100% !important;
+  }
+  .admin-sidebar-toggle-btn {
+    left: 0 !important;
   }
 }
 
@@ -788,4 +823,96 @@ body {
   100% {
     background-position: 200% 0;
   }
+}
+
+@keyframes modalPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes checkPopScale {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes checkCircleStroke {
+  0% {
+    stroke-dashoffset: 166;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes checkMarkStroke {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes checkRingPulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+.modal-pop-in {
+  animation: modalPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animated-check-badge {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: checkPopScale 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animated-check-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(5, 150, 105, 0.22);
+  animation: checkRingPulse 0.9s ease-out 0.25s forwards;
+  pointer-events: none;
+}
+
+.animated-check-circle {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  animation: checkCircleStroke 0.48s cubic-bezier(0.65, 0, 0.45, 1) 0.08s forwards;
+}
+
+.animated-check-tick {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: checkMarkStroke 0.32s cubic-bezier(0.65, 0, 0.45, 1) 0.45s forwards;
 }

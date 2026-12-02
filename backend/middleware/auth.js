@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Business = require('../models/Business');
+const { syncBusinessAndOwnerState } = require('../utils/subscriptionSync');
 
 // Protect routes: verify JWT in Bearer header
 exports.protect = async (req, res, next) => {
@@ -19,6 +21,25 @@ exports.protect = async (req, res, next) => {
 
       if (!req.user) {
         return res.status(401).json({ success: false, message: 'User no longer exists' });
+      }
+
+      if (req.user.role === 'business') {
+        const business = await Business.findOne({ owner: req.user._id });
+        if (business) {
+          await syncBusinessAndOwnerState(business, User);
+        }
+        const refreshedUser = await User.findById(req.user._id).select('-password');
+        if (refreshedUser) {
+          req.user = refreshedUser;
+        }
+      }
+
+      if (req.user.role !== 'admin' && req.user.isActive === false) {
+        return res.status(401).json({
+          success: false,
+          message:
+            'Your business subscription has expired and your login credentials are temporarily inactive. Please contact the Super Admin to renew.',
+        });
       }
 
       next();

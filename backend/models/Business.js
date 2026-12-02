@@ -146,7 +146,7 @@ const businessSchema = new mongoose.Schema(
     subscription: {
       planDuration: {
         type: String,
-        enum: ['1 month', '6 months', '1 year'],
+        trim: true,
         required: true,
         default: '1 year',
       },

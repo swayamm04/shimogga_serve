@@ -22,7 +22,6 @@ interface AuthContextType {
   register: (payload: any) => Promise<any>;
   logout: () => void;
   refreshUser: () => Promise<void>;
-  switchRoleDemo: (role: "admin" | "business" | "user") => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -33,8 +32,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load existing session on initial mount
+  const clearSession = () => {
+    removeAuthToken();
+    setTokenState(null);
+    setUser(null);
+    setBusiness(null);
+  };
+
+  // Load existing session on initial mount & listen for expired/invalidated tokens
   useEffect(() => {
+    const handleUnauthorized = () => {
+      clearSession();
+    };
+    window.addEventListener("auth:unauthorized", handleUnauthorized);
+
     const savedToken = getAuthToken();
     if (savedToken) {
       setTokenState(savedToken);
@@ -45,11 +56,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(res.user);
             setBusiness(res.business || null);
           } else {
-            logout();
+            clearSession();
           }
         })
         .catch(() => {
-          logout();
+          clearSession();
         })
         .finally(() => {
           setIsLoading(false);
@@ -57,6 +68,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       setIsLoading(false);
     }
+
+    return () => {
+      window.removeEventListener("auth:unauthorized", handleUnauthorized);
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -94,10 +109,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
-    removeAuthToken();
-    setTokenState(null);
-    setUser(null);
-    setBusiness(null);
+    setIsLoading(true);
+    clearSession();
+    if (typeof window !== "undefined") {
+      window.location.replace("/");
+    }
   };
 
   const refreshUser = async () => {
@@ -109,17 +125,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (e) {
       console.error("Failed to refresh user:", e);
-    }
-  };
-
-  // Demo Switcher for fast testing between Admin, Business Owner, and Customer
-  const switchRoleDemo = async (role: "admin" | "business" | "user") => {
-    if (role === "admin") {
-      await login("admin@shimogaservice.com", "admin123");
-    } else if (role === "business") {
-      await login("owner@manipal.com", "owner123");
-    } else {
-      await login("user@gmail.com", "user123");
     }
   };
 
@@ -135,7 +140,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         refreshUser,
-        switchRoleDemo,
       }}
     >
       {children}

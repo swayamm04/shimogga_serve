@@ -1,8 +1,52 @@
 const Business = require('../models/Business');
 const User = require('../models/User');
 const Category = require('../models/Category');
+const City = require('../models/City');
 const Lead = require('../models/Lead');
 const VisitLog = require('../models/VisitLog');
+const AuditLog = require('../models/AuditLog');
+const { ensureCloudinaryUrl } = require('../config/cloudinary');
+const { syncBusinessAndOwnerState, syncAllBusinessSubscriptions } = require('../utils/subscriptionSync');
+const { recordAuditLog } = require('../utils/auditLogger');
+
+const normalizeStringList = (raw) => {
+  const arr = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(',')
+      : [];
+  const seen = new Set();
+  const result = [];
+  for (const item of arr) {
+    const clean = String(item || '').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(clean);
+    }
+  }
+  return result;
+};
+
+const normalizeSubcategories = normalizeStringList;
+
+const normalizeWorkingHours = (raw) => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => {
+      const day = String(entry?.day || '').trim();
+      if (!day) return null;
+      const isClosed = !!entry?.isClosed;
+      return {
+        day,
+        openTime: isClosed ? '' : String(entry?.openTime || '09:00 AM').trim(),
+        closeTime: isClosed ? '' : String(entry?.closeTime || '08:00 PM').trim(),
+        isClosed,
+      };
+    })
+    .filter(Boolean);
+};
 
 // @desc    Admin Dashboard Metrics & Alerts
 // @route   GET /api/admin/dashboard
@@ -12,12 +56,8 @@ exports.getDashboardStats = async (req, res) => {
     const now = new Date();
     const fifteenDaysFromNow = new Date(now.getTime() + 15 * 24 * 60 * 60 * 1000);
 
-    // Update statuses for all businesses
-    const allBusinesses = await Business.find();
-    for (const b of allBusinesses) {
-      b.updateSubscriptionStatus();
-      await b.save();
-    }
+    // Update statuses for all businesses & deactivate credentials for expired listings
+    await syncAllBusinessSubscriptions(Business, User);
 
     // Counts
     const totalBusinesses = await Business.countDocuments();
@@ -55,7 +95,7 @@ exports.getDashboardStats = async (req, res) => {
     // Recently Added Businesses (latest 8)
     const recentlyAdded = await Business.find()
       .populate('category', 'name icon emoji')
-      .populate('owner', 'name email phone')
+      .populate('owner', 'name email phone role isActive')
       .sort({ createdAt: -1 })
       .limit(8);
 
@@ -64,7 +104,7 @@ exports.getDashboardStats = async (req, res) => {
       'subscription.expiryDate': { $gt: now, $lte: fifteenDaysFromNow },
     })
       .populate('category', 'name icon')
-      .populate('owner', 'name email phone')
+      .populate('owner', 'name email phone role isActive')
       .sort({ 'subscription.expiryDate': 1 })
       .limit(10);
 
@@ -73,7 +113,7 @@ exports.getDashboardStats = async (req, res) => {
       'subscription.expiryDate': { $lte: now },
     })
       .populate('category', 'name icon')
-      .populate('owner', 'name email phone')
+      .populate('owner', 'name email phone role isActive')
       .sort({ 'subscription.expiryDate': -1 })
       .limit(10);
 
@@ -109,7 +149,9 @@ exports.getDashboardStats = async (req, res) => {
 // @access  Private (Role: 'admin')
 exports.getAdminBusinesses = async (req, res) => {
   try {
-    const { status, subscriptionStatus, search, city, category, page = 1, limit = 50 } = req.query;
+    await syncAllBusinessSubscriptions(Business, User);
+
+    const { status, subscriptionStatus, search, city, category, subcategory, page = 1, limit = 50 } = req.query;
     const query = {};
 
     if (status && status !== 'all') {
@@ -128,9 +170,20 @@ exports.getAdminBusinesses = async (req, res) => {
         query.categorySlug = category;
       }
     }
+    if (subcategory && subcategory !== 'all') {
+      const escapedSub = subcategory.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.subcategory = new RegExp(`^${escapedSub}$`, 'i');
+    }
     if (search) {
-      const regex = new RegExp(search, 'i');
-      query.$or = [{ name: regex }, { 'contact.phone': regex }, { 'contact.email': regex }];
+      const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escapedSearch, 'i');
+      query.$or = [
+        { name: regex },
+        { 'contact.phone': regex },
+        { 'contact.email': regex },
+        { subcategory: regex },
+        { categoryName: regex },
+      ];
     }
 
     const pageNum = parseInt(page, 10) || 1;
@@ -140,7 +193,7 @@ exports.getAdminBusinesses = async (req, res) => {
     const total = await Business.countDocuments(query);
     const businesses = await Business.find(query)
       .populate('category', 'name slug icon emoji')
-      .populate('owner', 'name email phone')
+      .populate('owner', 'name email phone role isActive')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum);
@@ -163,7 +216,28 @@ exports.getAdminBusinesses = async (req, res) => {
 exports.updateBusinessAdmin = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, isFeatured, isVerified, priorityScore, subscription, coverImage, logo, gallery } = req.body;
+    const {
+      status,
+      isFeatured,
+      isVerified,
+      priorityScore,
+      subscription,
+      coverImage,
+      logo,
+      gallery,
+      name,
+      tagline,
+      description,
+      category,
+      subcategory,
+      contact,
+      location,
+      services,
+      amenities,
+      tags,
+      workingHours,
+      seo,
+    } = req.body;
 
     const business = await Business.findById(id);
     if (!business) {
@@ -174,29 +248,120 @@ exports.updateBusinessAdmin = async (req, res) => {
     if (isFeatured !== undefined) business.isFeatured = isFeatured;
     if (isVerified !== undefined) business.isVerified = isVerified;
     if (priorityScore !== undefined) business.priorityScore = priorityScore;
+    if (name !== undefined && String(name).trim()) business.name = String(name).trim();
+    if (tagline !== undefined) business.tagline = String(tagline).trim();
+    if (description !== undefined) business.description = String(description).trim();
+    if (subcategory !== undefined) business.subcategory = String(subcategory).trim();
+
+    if (category) {
+      let catDoc = null;
+      if (String(category).match(/^[0-9a-fA-F]{24}$/)) {
+        catDoc = await Category.findById(category);
+      } else {
+        catDoc = await Category.findOne({ slug: category });
+      }
+      if (catDoc) {
+        business.category = catDoc._id;
+        business.categoryName = catDoc.name;
+        business.categorySlug = catDoc.slug;
+      }
+    }
+
+    if (contact && typeof contact === 'object') {
+      const existingContact = business.contact ? business.contact.toObject() : {};
+      business.contact = {
+        ...existingContact,
+        ...(contact.phone !== undefined ? { phone: String(contact.phone).trim() } : {}),
+        ...(contact.alternatePhone !== undefined ? { alternatePhone: String(contact.alternatePhone).trim() } : {}),
+        ...(contact.whatsapp !== undefined ? { whatsapp: String(contact.whatsapp).trim() } : {}),
+        ...(contact.email !== undefined ? { email: String(contact.email).trim() } : {}),
+        ...(contact.website !== undefined ? { website: String(contact.website).trim() } : {}),
+      };
+    }
+
+    if (location && typeof location === 'object') {
+      const existingLoc = business.location ? business.location.toObject() : {};
+      business.location = {
+        ...existingLoc,
+        ...(location.address !== undefined ? { address: String(location.address).trim() } : {}),
+        ...(location.area !== undefined ? { area: String(location.area).trim() } : {}),
+        ...(location.city !== undefined ? { city: String(location.city).trim() } : {}),
+        ...(location.state !== undefined ? { state: String(location.state).trim() } : {}),
+        ...(location.pincode !== undefined ? { pincode: String(location.pincode).trim() } : {}),
+        ...(location.googleMapUrl !== undefined ? { googleMapUrl: String(location.googleMapUrl).trim() } : {}),
+      };
+    }
+
+    if (services !== undefined) business.services = normalizeStringList(services);
+    if (amenities !== undefined) business.amenities = normalizeStringList(amenities);
+    if (tags !== undefined) business.tags = normalizeStringList(tags);
+    if (workingHours !== undefined) business.workingHours = normalizeWorkingHours(workingHours);
+    if (seo && typeof seo === 'object') {
+      const existingSeo = business.seo ? business.seo.toObject() : {};
+      business.seo = { ...existingSeo, ...seo };
+    }
 
     if (coverImage !== undefined) {
       if (!business.media) business.media = {};
-      business.media.coverImage = coverImage;
+      business.media.coverImage = await ensureCloudinaryUrl(coverImage, 'vishwaas/businesses/covers');
     }
     if (logo !== undefined) {
       if (!business.media) business.media = {};
-      business.media.logo = logo;
+      business.media.logo = await ensureCloudinaryUrl(logo, 'vishwaas/businesses/logos');
     }
     if (gallery !== undefined) {
       if (!business.media) business.media = {};
-      business.media.gallery = Array.isArray(gallery) ? gallery : [gallery];
+      const galleryArr = Array.isArray(gallery) ? gallery : [gallery];
+      business.media.gallery = await Promise.all(
+        galleryArr.filter(Boolean).map((item) => ensureCloudinaryUrl(item, 'vishwaas/businesses/gallery'))
+      );
     }
 
     if (subscription) {
       if (subscription.planDuration) business.subscription.planDuration = subscription.planDuration;
       if (subscription.amount !== undefined) business.subscription.amount = subscription.amount;
-      if (subscription.expiryDate) business.subscription.expiryDate = new Date(subscription.expiryDate);
+      if (subscription.expiryDate) {
+        business.subscription.expiryDate = new Date(subscription.expiryDate);
+        if (!status && business.subscription.expiryDate > new Date() && business.status !== 'approved') {
+          business.status = 'approved';
+        }
+      }
       if (subscription.status) business.subscription.status = subscription.status;
     }
 
-    business.updateSubscriptionStatus();
-    await business.save();
+    await syncBusinessAndOwnerState(business, User);
+    await business.populate('category', 'name slug icon emoji');
+    await business.populate('owner', 'name email phone role isActive');
+
+    let actionTag = 'UPDATE BUSINESS';
+    let summaryText = `Updated details for business "${business.name}"`;
+    if (subscription) {
+      actionTag = subscription.status === 'expired' ? 'EXPIRE SUBSCRIPTION' : 'RENEW SUBSCRIPTION';
+      const expLabel = business.subscription?.expiryDate
+        ? new Date(business.subscription.expiryDate).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }).replace(/\//g, '-')
+        : '';
+      summaryText =
+        subscription.status === 'expired'
+          ? `Marked "${business.name}" subscription as expired and deactivated merchant credentials`
+          : `Renewed "${business.name}" (${business.subscription.planDuration}, ₹${business.subscription.amount}, valid till ${expLabel})`;
+    } else if (coverImage !== undefined || logo !== undefined || gallery !== undefined) {
+      summaryText = `Updated media photos (banner/logo/gallery) for "${business.name}"`;
+    } else if (isVerified !== undefined && name === undefined && tagline === undefined) {
+      summaryText = `${business.isVerified ? 'Verified' : 'Unverified'} business listing "${business.name}"`;
+    } else if (isFeatured !== undefined && name === undefined && tagline === undefined) {
+      summaryText = `${business.isFeatured ? 'Marked as Top Partner' : 'Removed Top Partner badge'} for "${business.name}"`;
+    } else if (status) {
+      summaryText = `Changed listing status to "${business.status}" for "${business.name}"`;
+    }
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: actionTag,
+      summary: summaryText,
+      targetType: 'Business',
+      targetName: business.name,
+    });
 
     res.status(200).json({
       success: true,
@@ -223,6 +388,15 @@ exports.deleteBusinessAdmin = async (req, res) => {
     await Business.findByIdAndDelete(id);
     await Lead.deleteMany({ business: id });
     await VisitLog.deleteMany({ business: id });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'DELETE BUSINESS',
+      summary: `Deleted business listing "${business.name}" (${business.location?.city || 'Karnataka'})`,
+      targetType: 'Business',
+      targetName: business.name,
+    });
 
     res.status(200).json({
       success: true,
@@ -262,7 +436,7 @@ exports.createCategory = async (req, res) => {
       name,
       slug,
       emoji: emoji || '✨',
-      icon: icon || 'Sparkles',
+      icon: icon || 'Layers',
       description: description || '',
     });
 
@@ -291,15 +465,24 @@ exports.createBusinessAdmin = async (req, res) => {
       name,
       category,
       categoryName,
+      subcategory,
       phone,
+      alternatePhone,
       whatsapp,
       email,
       website,
       city = 'Shivamogga',
       area = 'Central',
+      pincode = '577201',
+      state = 'Karnataka',
+      googleMapUrl = '',
       address,
       tagline,
       description,
+      services,
+      amenities,
+      tags,
+      workingHours,
       planDuration = '1 year',
       amount,
       isFeatured = true,
@@ -308,11 +491,12 @@ exports.createBusinessAdmin = async (req, res) => {
       coverImage,
       logo,
       gallery,
-      // Credentials for the business owner
+      // Credentials for the business owner / assigned account
       ownerName,
       ownerEmail,
       ownerPassword,
       ownerPhone,
+      ownerRole = 'business',
     } = req.body;
 
     if (!name || !name.trim()) {
@@ -335,6 +519,7 @@ exports.createBusinessAdmin = async (req, res) => {
     }
 
     const cleanEmail = ownerEmail.toLowerCase().trim();
+    const resolvedOwnerRole = ownerRole === 'admin' ? 'admin' : 'business';
 
     // Check if user already exists
     let ownerUser = await User.findOne({ email: cleanEmail });
@@ -347,20 +532,20 @@ exports.createBusinessAdmin = async (req, res) => {
           message: `The login email "${cleanEmail}" is already assigned to "${existingBiz.name}". Please provide a unique owner login email.`,
         });
       }
-      // Update their role to 'business' and update password
-      ownerUser.role = 'business';
+      // Assign requested role ('admin' or 'business') and update password
+      ownerUser.role = resolvedOwnerRole;
       ownerUser.password = ownerPassword.trim();
       if (ownerName && ownerName.trim()) ownerUser.name = ownerName.trim();
       if (ownerPhone || phone) ownerUser.phone = ownerPhone || phone;
       await ownerUser.save();
     } else {
-      // Create new owner user with 'business' role
+      // Create new user with assigned role ('admin' or 'business')
       ownerUser = await User.create({
         name: (ownerName && ownerName.trim()) || name.trim(),
         email: cleanEmail,
         password: ownerPassword.trim(),
         phone: ownerPhone || phone || '',
-        role: 'business',
+        role: resolvedOwnerRole,
       });
     }
 
@@ -402,6 +587,24 @@ exports.createBusinessAdmin = async (req, res) => {
       if (amount === undefined) planAmount = 8999;
     }
 
+    const resolvedCoverImage =
+      coverImage && coverImage.trim()
+        ? await ensureCloudinaryUrl(coverImage.trim(), 'vishwaas/businesses/covers')
+        : 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80';
+    const resolvedLogo =
+      logo && logo.trim()
+        ? await ensureCloudinaryUrl(logo.trim(), 'vishwaas/businesses/logos')
+        : 'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=400&q=80';
+    const rawGallery = Array.isArray(gallery) ? gallery : gallery ? [gallery] : [];
+    const resolvedGallery = await Promise.all(
+      rawGallery.filter(Boolean).map((item) => ensureCloudinaryUrl(item, 'vishwaas/businesses/gallery'))
+    );
+
+    const normalizedServices = normalizeStringList(services);
+    const normalizedAmenities = normalizeStringList(amenities);
+    const normalizedTags = normalizeStringList(tags);
+    const normalizedWorkingHours = normalizeWorkingHours(workingHours);
+
     const business = await Business.create({
       owner: ownerUser._id,
       name: name.trim(),
@@ -411,19 +614,32 @@ exports.createBusinessAdmin = async (req, res) => {
       category: catDoc ? catDoc._id : null,
       categoryName: catDoc ? catDoc.name : categoryName || 'Local Business',
       categorySlug: catDoc ? catDoc.slug : 'local-business',
+      subcategory: subcategory ? String(subcategory).trim() : '',
       contact: {
         phone: phone.trim(),
+        alternatePhone: alternatePhone ? String(alternatePhone).trim() : '',
         whatsapp: whatsapp || phone.trim(),
         email: email || cleanEmail,
-        website: website || '',
+        website: website ? String(website).trim() : '',
       },
       location: {
         address: address || `${area}, ${city}`,
         area,
         city,
-        state: 'Karnataka',
-        pincode: '577201',
+        state: state || 'Karnataka',
+        pincode: pincode || '577201',
+        googleMapUrl: googleMapUrl ? String(googleMapUrl).trim() : '',
       },
+      services: normalizedServices,
+      amenities: normalizedAmenities,
+      tags: normalizedTags,
+      workingHours:
+        normalizedWorkingHours.length > 0
+          ? normalizedWorkingHours
+          : [
+              { day: 'Mon - Sat', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
+              { day: 'Sunday', openTime: '', closeTime: '', isClosed: true },
+            ],
       subscription: {
         planDuration,
         amount: planAmount,
@@ -437,15 +653,9 @@ exports.createBusinessAdmin = async (req, res) => {
       isVerified: !!isVerified,
       priorityScore: isFeatured ? 100 : 70,
       media: {
-        coverImage:
-          coverImage && coverImage.trim()
-            ? coverImage.trim()
-            : 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
-        logo:
-          logo && logo.trim()
-            ? logo.trim()
-            : 'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=400&q=80',
-        gallery: Array.isArray(gallery) ? gallery : gallery ? [gallery] : [],
+        coverImage: resolvedCoverImage,
+        logo: resolvedLogo,
+        gallery: resolvedGallery,
       },
     });
 
@@ -453,15 +663,24 @@ exports.createBusinessAdmin = async (req, res) => {
       .populate('category', 'name slug icon emoji')
       .populate('owner', 'name email phone role');
 
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'CREATE BUSINESS',
+      summary: `Created business "${business.name}" in ${city} (${planDuration} plan, login: ${cleanEmail})`,
+      targetType: 'Business',
+      targetName: business.name,
+    });
+
     res.status(201).json({
       success: true,
-      message: `Business "${business.name}" created successfully with merchant credentials.`,
+      message: `Business "${business.name}" created successfully with ${ownerUser.role === 'admin' ? 'Admin' : 'Merchant'} credentials.`,
       data: populatedBusiness,
       ownerCredentials: {
         name: ownerUser.name,
         email: ownerUser.email,
         temporaryPassword: ownerPassword.trim(),
-        role: 'business',
+        role: ownerUser.role,
       },
     });
   } catch (err) {
@@ -476,7 +695,8 @@ exports.createBusinessAdmin = async (req, res) => {
 exports.updateBusinessCredentialsAdmin = async (req, res) => {
   try {
     const { id } = req.params;
-    const { ownerName, ownerEmail, newPassword, ownerPhone } = req.body;
+    const { ownerName, ownerEmail, newPassword, ownerPhone, ownerRole } = req.body;
+    const resolvedOwnerRole = ownerRole === 'admin' ? 'admin' : 'business';
 
     const business = await Business.findById(id).populate('owner');
     if (!business) {
@@ -486,7 +706,7 @@ exports.updateBusinessCredentialsAdmin = async (req, res) => {
     let ownerUser = business.owner;
 
     if (!ownerUser) {
-      // If no owner was linked, create new owner user
+      // If no owner was linked, create new assigned user
       if (!ownerEmail || !newPassword) {
         return res.status(400).json({ success: false, message: 'Owner email and password are required to create credentials' });
       }
@@ -495,7 +715,7 @@ exports.updateBusinessCredentialsAdmin = async (req, res) => {
         email: ownerEmail.toLowerCase().trim(),
         password: newPassword.trim(),
         phone: ownerPhone || business.contact.phone,
-        role: 'business',
+        role: resolvedOwnerRole,
       });
       business.owner = ownerUser._id;
       await business.save();
@@ -513,9 +733,23 @@ exports.updateBusinessCredentialsAdmin = async (req, res) => {
       if (newPassword && newPassword.trim().length >= 6) {
         ownerUser.password = newPassword.trim();
       }
-      ownerUser.role = 'business';
+      if (ownerRole !== undefined) {
+        ownerUser.role = resolvedOwnerRole;
+      }
       await ownerUser.save();
     }
+
+    await syncBusinessAndOwnerState(business, User);
+    ownerUser = await User.findById(ownerUser._id);
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'UPDATE CREDENTIALS',
+      summary: `Updated login credentials for "${business.name}" (${ownerUser.email}${newPassword && newPassword.trim().length >= 6 ? ', password reset' : ''})`,
+      targetType: 'Business',
+      targetName: business.name,
+    });
 
     res.status(200).json({
       success: true,
@@ -526,6 +760,7 @@ exports.updateBusinessCredentialsAdmin = async (req, res) => {
         email: ownerUser.email,
         phone: ownerUser.phone,
         role: ownerUser.role,
+        isActive: ownerUser.isActive,
       },
     });
   } catch (err) {
@@ -549,15 +784,14 @@ exports.getLeadsAdmin = async (req, res) => {
   }
 };
 
-// @desc    Get Activity Logs (Admin)
+// @desc    Get Admin & Business Login Activity Logs (Admin Only)
 // @route   GET /api/admin/activity-logs
 // @access  Private (Role: 'admin')
 exports.getActivityLogsAdmin = async (req, res) => {
   try {
-    const logs = await VisitLog.find()
-      .populate('business', 'name slug location.city')
-      .sort({ timestamp: -1 })
-      .limit(60);
+    const logs = await AuditLog.find({ actorRole: { $in: ['admin', 'business'] } })
+      .sort({ createdAt: -1 })
+      .limit(100);
     res.status(200).json({ success: true, count: logs.length, data: logs });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error fetching activity logs' });
@@ -569,7 +803,7 @@ exports.getActivityLogsAdmin = async (req, res) => {
 // @access  Private (Role: 'admin')
 exports.createCategory = async (req, res) => {
   try {
-    const { name, icon, emoji, description, image, order } = req.body;
+    const { name, icon, emoji, description, image, order, subcategories } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Category name is required' });
     }
@@ -581,22 +815,35 @@ exports.createCategory = async (req, res) => {
       .trim()
       .replace(/[\s_-]+/g, '-');
 
+    const escapedName = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const existingCat = await Category.findOne({
-      $or: [{ name: new RegExp(`^${cleanName}$`, 'i') }, { slug }],
+      $or: [{ name: new RegExp(`^${escapedName}$`, 'i') }, { slug }],
     });
     if (existingCat) {
       return res.status(400).json({ success: false, message: `Category "${cleanName}" already exists` });
     }
+
+    const resolvedCategoryImage = image ? await ensureCloudinaryUrl(image, 'vishwaas/categories') : '';
 
     const category = await Category.create({
       name: cleanName,
       slug,
       icon: icon || 'Layers',
       emoji: emoji || '',
-      image: image || '',
+      image: resolvedCategoryImage,
       description: description || '',
+      subcategories: normalizeSubcategories(subcategories),
       order: order !== undefined ? Number(order) : 0,
       isActive: true,
+    });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'CREATE CATEGORY',
+      summary: `Created category "${category.name}"${category.subcategories?.length ? ` with ${category.subcategories.length} subcategories` : ''}`,
+      targetType: 'Category',
+      targetName: category.name,
     });
 
     res.status(201).json({
@@ -616,7 +863,7 @@ exports.createCategory = async (req, res) => {
 exports.updateCategory = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, icon, emoji, description, image, order, isActive } = req.body;
+    const { name, icon, emoji, description, image, order, isActive, subcategories } = req.body;
     const category = await Category.findById(id);
     if (!category) {
       return res.status(404).json({ success: false, message: 'Category not found' });
@@ -625,10 +872,21 @@ exports.updateCategory = async (req, res) => {
     if (icon) category.icon = icon;
     if (emoji !== undefined) category.emoji = emoji;
     if (description !== undefined) category.description = description;
-    if (image !== undefined) category.image = image;
+    if (image !== undefined) category.image = await ensureCloudinaryUrl(image, 'vishwaas/categories');
+    if (subcategories !== undefined) category.subcategories = normalizeSubcategories(subcategories);
     if (order !== undefined) category.order = Number(order);
     if (isActive !== undefined) category.isActive = !!isActive;
     await category.save();
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'UPDATE CATEGORY',
+      summary: `Updated category "${category.name}" (${Array.isArray(category.subcategories) ? category.subcategories.length : 0} subcategories)`,
+      targetType: 'Category',
+      targetName: category.name,
+    });
+
     res.status(200).json({ success: true, message: 'Category updated successfully', data: category });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message || 'Server error updating category' });
@@ -655,9 +913,119 @@ exports.deleteCategory = async (req, res) => {
     }
 
     await Category.findByIdAndDelete(id);
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'DELETE CATEGORY',
+      summary: `Deleted category "${category.name}"`,
+      targetType: 'Category',
+      targetName: category.name,
+    });
+
     res.status(200).json({ success: true, message: 'Category removed successfully' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message || 'Server error deleting category' });
+  }
+};
+
+// @desc    Add a new City (Admin)
+// @route   POST /api/admin/cities
+// @access  Private (Role: 'admin')
+exports.createCity = async (req, res) => {
+  try {
+    const { name, district, popularAreas } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'City name is required' });
+    }
+
+    const cleanName = name.trim();
+    const id = cleanName
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/[\s_-]+/g, '-');
+
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid city name' });
+    }
+
+    const escapedName = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existingCity = await City.findOne({
+      $or: [{ name: new RegExp(`^${escapedName}$`, 'i') }, { id }],
+    });
+
+    if (existingCity) {
+      return res.status(400).json({ success: false, message: `City "${existingCity.name}" already exists` });
+    }
+
+    let areasList = Array.isArray(popularAreas)
+      ? popularAreas.map((a) => String(a).trim()).filter(Boolean)
+      : typeof popularAreas === 'string'
+        ? popularAreas.split(',').map((a) => a.trim()).filter(Boolean)
+        : [];
+
+    if (areasList.length === 0) {
+      areasList = [`All ${cleanName}`, 'Main Market', 'Bus Stand Road', 'Station Road'];
+    } else if (!areasList[0].toLowerCase().startsWith('all ')) {
+      areasList = [`All ${cleanName}`, ...areasList];
+    }
+
+    const totalCities = await City.countDocuments();
+    const city = await City.create({
+      id,
+      name: cleanName,
+      district: (district && district.trim()) || cleanName,
+      popularAreas: areasList,
+      order: totalCities,
+      isActive: true,
+    });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'ADD CITY',
+      summary: `Added city "${city.name}" to the Karnataka directory`,
+      targetType: 'City',
+      targetName: city.name,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `City "${city.name}" added successfully`,
+      data: city,
+    });
+  } catch (err) {
+    console.error('Create city error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error creating city' });
+  }
+};
+
+// @desc    Delete a City (Admin)
+// @route   DELETE /api/admin/cities/:id
+// @access  Private (Role: 'admin')
+exports.deleteCity = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const city = await City.findOne({ $or: [{ _id: id.match(/^[0-9a-fA-F]{24}$/) ? id : null }, { id }] });
+    if (!city) {
+      return res.status(404).json({ success: false, message: 'City not found' });
+    }
+
+    await City.findByIdAndDelete(city._id);
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'DELETE CITY',
+      summary: `Removed city "${city.name}" from directory`,
+      targetType: 'City',
+      targetName: city.name,
+    });
+
+    res.status(200).json({ success: true, message: `City "${city.name}" removed successfully` });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error deleting city' });
   }
 };
 

@@ -12,7 +12,7 @@ export default function NotFound() {
             fontSize: "5.5rem",
             fontWeight: 800,
             lineHeight: 1,
-            color: "#0f2942",
+            color: "var(--primary)",
             marginBottom: "0.5rem",
           }}
         >

@@ -19,10 +19,11 @@ import {
   Home,
   LayoutGrid,
   Plus,
-  MessageCircle,
   ExternalLink,
 } from "lucide-react";
 import CategoriesMegaMenu from "@/components/CategoriesMegaMenu";
+import CustomSelect from "@/components/CustomSelect";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -213,44 +214,16 @@ export default function Navbar() {
           {/* Action CTAs */}
           <div className="navbar-actions">
             {/* Quick City Dropdown Pill (Desktop/Tablet - Mobile uses Drawer City Grid) */}
-            <div
-              className="header-city-pill"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.35rem",
-                padding: "0.35rem 0.75rem",
-                borderRadius: "var(--radius-full)",
-                border: "1.5px solid var(--border-strong)",
-                background: "var(--surface)",
-                fontSize: "0.82rem",
-                color: "var(--text-secondary)",
-                fontWeight: 700,
-                boxShadow: "var(--shadow-xs)",
-              }}
-            >
-              <MapPin size={14} color="#65a30d" />
-              <select
+            <div className="header-city-pill">
+              <CustomSelect
+                variant="pill"
+                leftIcon={<MapPin size={14} color="#65a30d" />}
                 value={selectedCity}
-                onChange={(e) => setSelectedCity(e.target.value)}
-                suppressHydrationWarning
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  outline: "none",
-                  fontSize: "0.82rem",
-                  fontWeight: 700,
-                  color: "var(--primary)",
-                  cursor: "pointer",
-                }}
+                onChange={setSelectedCity}
+                options={cities.map((c) => ({ value: c.name, label: c.name }))}
                 title="Change City"
-              >
-                {cities.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                menuMinWidth="210px"
+              />
             </div>
 
             {user ? (
@@ -271,7 +244,7 @@ export default function Navbar() {
                     className="btn-primary desktop-only"
                     title="Connect via WhatsApp to request business listing"
                   >
-                    <MessageCircle size={15} /> + Add Business
+                    <WhatsAppIcon size={15} /> + Add Business
                   </a>
                 )}
                 <Link
@@ -323,7 +296,7 @@ export default function Navbar() {
                   }}
                   title="Connect via WhatsApp to list your business"
                 >
-                  <MessageCircle size={15} />
+                  <WhatsAppIcon size={15} />
                   <span className="desktop-only">+ Add Business</span>
                   <span className="mobile-only">List</span>
                 </a>
@@ -401,7 +374,7 @@ export default function Navbar() {
                 Select Karnataka City:
               </span>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.45rem" }}>
-                {cities.slice(0, 8).map((c) => (
+                {cities.map((c) => (
                   <button
                     key={c.id}
                     type="button"
@@ -526,7 +499,7 @@ export default function Navbar() {
                 className="btn-whatsapp"
                 style={{ width: "100%", textAlign: "center", display: "flex", justifyContent: "center" }}
               >
-                <MessageCircle size={16} /> List Business via WhatsApp
+                <WhatsAppIcon size={16} /> List Business via WhatsApp
               </a>
 
               {user ? (

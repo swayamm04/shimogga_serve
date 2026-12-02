@@ -3,6 +3,8 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Business = require('../models/Business');
 const Category = require('../models/Category');
+const { syncBusinessAndOwnerState } = require('../utils/subscriptionSync');
+const { recordAuditLog } = require('../utils/auditLogger');
 
 // Generate JWT token
 const sendTokenResponse = (user, business = null, statusCode, res) => {
@@ -62,140 +64,15 @@ const createSlug = (name) => {
     .replace(/^-+|-+$/g, '');
 };
 
-// @desc    Register a User or Business Owner
+// @desc    Register a User or Business Owner (Disabled - Provisioned by Super Admin only)
 // @route   POST /api/auth/register
-// @access  Public
+// @access  Private / Closed
 exports.register = async (req, res) => {
-  try {
-    const {
-      name,
-      email,
-      password,
-      phone,
-      role = 'user',
-      // Business registration fields
-      businessName,
-      category,
-      categoryName,
-      subscriptionDuration = '1 year',
-      address,
-      area,
-      city = 'Shimoga',
-      tagline,
-      description,
-    } = req.body;
-
-    // Check if user already exists
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
-    if (existingUser) {
-      return res.status(400).json({ success: false, message: 'Email is already registered' });
-    }
-
-    // Role-Based Access Control: Admin and Business accounts cannot be self-registered publicly
-    if (role === 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Administrator registration is restricted.',
-      });
-    }
-
-    if (role === 'business') {
-      return res.status(403).json({
-        success: false,
-        message: 'Business listings are created and verified by directory administrators. Please contact directory support on WhatsApp or request admin onboarding.',
-      });
-    }
-
-    // Create verified citizen / user account
-    const user = await User.create({
-      name,
-      email: email.toLowerCase(),
-      password,
-      phone: phone || '',
-      role: 'user',
-    });
-
-    sendTokenResponse(user, null, 201, res);
-    return;
-
-    let business = null;
-
-    // If registering as a business owner, create the business entity
-    if (userRole === 'business') {
-      const finalBusinessName = businessName || name;
-      let baseSlug = createSlug(finalBusinessName);
-      
-      // Ensure unique slug
-      let uniqueSlug = baseSlug;
-      let count = 1;
-      while (await Business.findOne({ slug: uniqueSlug })) {
-        uniqueSlug = `${baseSlug}-${count}`;
-        count++;
-      }
-
-      // Resolve category
-      let categoryObj = null;
-      if (category) {
-        categoryObj = await Category.findById(category).catch(() => null);
-      }
-      if (!categoryObj && categoryName) {
-        categoryObj = await Category.findOne({ name: new RegExp(categoryName, 'i') });
-      }
-      if (!categoryObj) {
-        // Fallback to first category or create one
-        categoryObj = await Category.findOne();
-      }
-
-      const subDetails = getSubscriptionDetails(subscriptionDuration);
-
-      business = await Business.create({
-        owner: user._id,
-        name: finalBusinessName,
-        slug: uniqueSlug,
-        tagline: tagline || 'Trusted local service in Shimoga',
-        description: description || `Welcome to ${finalBusinessName}, offering high quality services across Shimoga and surrounding areas.`,
-        category: categoryObj ? categoryObj._id : undefined,
-        categoryName: categoryObj ? categoryObj.name : (categoryName || 'General Services'),
-        categorySlug: categoryObj ? categoryObj.slug : 'general',
-        contact: {
-          phone: phone || '9876543210',
-          whatsapp: phone || '9876543210',
-          email: email.toLowerCase(),
-        },
-        location: {
-          address: address || 'Main Road, Gandhi Bazaar',
-          area: area || 'Gandhi Bazaar',
-          city: city || 'Shimoga',
-          pincode: '577201',
-        },
-        subscription: {
-          planDuration: subDetails.planDuration,
-          amount: subDetails.amount,
-          registeredDate: subDetails.registeredDate,
-          startDate: subDetails.startDate,
-          expiryDate: subDetails.expiryDate,
-          status: 'active',
-          paymentStatus: 'paid',
-        },
-        isFeatured: true,
-        priorityScore: 100,
-        workingHours: [
-          { day: 'Monday', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
-          { day: 'Tuesday', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
-          { day: 'Wednesday', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
-          { day: 'Thursday', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
-          { day: 'Friday', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
-          { day: 'Saturday', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
-          { day: 'Sunday', openTime: '10:00 AM', closeTime: '02:00 PM', isClosed: false },
-        ],
-      });
-    }
-
-    sendTokenResponse(user, business, 201, res);
-  } catch (err) {
-    console.error('Register error:', err);
-    res.status(500).json({ success: false, message: err.message || 'Server error during registration' });
-  }
+  return res.status(403).json({
+    success: false,
+    message:
+      'Public registration is disabled. Accounts and login credentials are created and assigned exclusively by the Super Admin.',
+  });
 };
 
 // @desc    Login User
@@ -224,9 +101,43 @@ exports.login = async (req, res) => {
     if (user.role === 'business') {
       business = await Business.findOne({ owner: user._id }).populate('category', 'name slug icon emoji');
       if (business) {
-        business.updateSubscriptionStatus();
-        await business.save();
+        const { status } = await syncBusinessAndOwnerState(business, User);
+        const refreshed = await User.findById(user._id).select('isActive');
+        if (status === 'expired' || business.status !== 'approved' || refreshed?.isActive === false) {
+          return res.status(403).json({
+            success: false,
+            message:
+              'Your business subscription has expired and your login credentials are temporarily inactive. Please contact the Super Admin to renew your subscription and reactivate your account.',
+          });
+        }
       }
+    }
+
+    if (user.role !== 'admin' && user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account credentials are temporarily inactive. Please contact the Super Admin.',
+      });
+    }
+
+    if (user.role === 'admin') {
+      await recordAuditLog({
+        req,
+        user,
+        action: 'ADMIN LOGIN',
+        summary: `Super Admin signed in to the Admin Portal (${user.email})`,
+        targetType: 'Auth',
+        targetName: 'Admin Portal',
+      });
+    } else if (user.role === 'business') {
+      await recordAuditLog({
+        req,
+        user,
+        action: 'BUSINESS LOGIN',
+        summary: `Business account signed in${business?.name ? ` for "${business.name}"` : ''} (${user.email})`,
+        targetType: 'Auth',
+        targetName: business?.name || user.email,
+      });
     }
 
     sendTokenResponse(user, business, 200, res);
@@ -241,13 +152,20 @@ exports.login = async (req, res) => {
 // @access  Private
 exports.getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    let user = await User.findById(req.user.id);
     let business = null;
     if (user.role === 'business') {
       business = await Business.findOne({ owner: user._id }).populate('category', 'name slug icon emoji');
       if (business) {
-        business.updateSubscriptionStatus();
-        await business.save();
+        const { status } = await syncBusinessAndOwnerState(business, User);
+        user = await User.findById(req.user.id);
+        if (status === 'expired' || business.status !== 'approved' || user?.isActive === false) {
+          return res.status(401).json({
+            success: false,
+            message:
+              'Your business subscription has expired and your credentials are temporarily inactive.',
+          });
+        }
       }
     }
 
@@ -305,6 +223,17 @@ exports.changePassword = async (req, res) => {
     user.password = newPassword;
     await user.save();
 
+    if (user.role === 'admin' || user.role === 'business') {
+      await recordAuditLog({
+        req,
+        user,
+        action: 'CHANGE PASSWORD',
+        summary: `${user.role === 'admin' ? 'Super Admin' : 'Business account'} updated login password (${user.email})`,
+        targetType: 'Auth',
+        targetName: user.email,
+      });
+    }
+
     res.status(200).json({
       success: true,
       message: 'Password changed successfully',
@@ -334,11 +263,9 @@ exports.forgotPassword = async (req, res) => {
     user.resetPasswordExpires = Date.now() + 30 * 60 * 1000; // 30 minutes
     await user.save({ validateBeforeSave: false });
 
-    // In production, send email; in this full-stack setup, return code for instant verification testing
     res.status(200).json({
       success: true,
-      message: 'Password reset code generated and sent to email',
-      resetCode, // provided directly for frictionless testing and demo
+      message: 'If this account is registered, contact your Super Admin for password reset assistance.',
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error in forgot password' });

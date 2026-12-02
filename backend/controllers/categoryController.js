@@ -1,16 +1,18 @@
 const Category = require('../models/Category');
 const Business = require('../models/Business');
+const { buildActivePublicBusinessFilter } = require('../utils/subscriptionSync');
 
 // @desc    Get all active categories with business count
 // @route   GET /api/categories
 // @access  Public
 exports.getCategories = async (req, res) => {
   try {
-    const categories = await Category.find({ isActive: true }).sort({ order: 1, name: 1 });
+    const categories = await Category.find({ isActive: true }).sort({ name: 1 });
+    categories.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
-    // Aggregate business counts per category
+    // Aggregate business counts per category (only visible non-expired listings)
     const categoryCounts = await Business.aggregate([
-      { $match: { status: 'approved' } },
+      { $match: buildActivePublicBusinessFilter() },
       { $group: { _id: '$category', count: { $sum: 1 } } },
     ]);
 

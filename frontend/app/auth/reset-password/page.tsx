@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { authAPI } from "@/lib/api";
 import { Lock, KeyRound, CheckCircle2 } from "lucide-react";
+import PasswordInput from "@/components/PasswordInput";
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -108,36 +109,28 @@ function ResetPasswordContent() {
                 <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
                   New Password (min 6 characters)
                 </label>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "0.65rem 0.8rem", background: "#fff" }}>
-                  <Lock size={16} color="#94a3b8" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    style={{ border: "none", outline: "none", width: "100%", fontSize: "0.9rem" }}
-                  />
-                </div>
+                <PasswordInput
+                  leftIcon={<Lock size={16} color="#94a3b8" />}
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </div>
 
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
                   Confirm New Password
                 </label>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "0.65rem 0.8rem", background: "#fff" }}>
-                  <Lock size={16} color="#94a3b8" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="••••••••"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    style={{ border: "none", outline: "none", width: "100%", fontSize: "0.9rem" }}
-                  />
-                </div>
+                <PasswordInput
+                  leftIcon={<Lock size={16} color="#94a3b8" />}
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
               </div>
 
               <button

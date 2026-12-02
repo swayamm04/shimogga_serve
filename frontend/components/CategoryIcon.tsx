@@ -7,7 +7,7 @@ import {
   Wrench,
   Car,
   GraduationCap,
-  Sparkles,
+  Scissors,
   Building2,
   ShoppingBag,
   Truck,
@@ -16,6 +16,15 @@ import {
   Briefcase,
   Home,
   Shield,
+  ShieldCheck,
+  Zap,
+  Hotel,
+  Shirt,
+  Smartphone,
+  Laptop,
+  Armchair,
+  Landmark,
+  Printer,
   Layers,
 } from "lucide-react";
 
@@ -28,6 +37,33 @@ interface CategoryIconProps {
   color?: string;
 }
 
+const EXACT_ICON_MAP: Record<string, React.ComponentType<{ size?: number; color?: string; className?: string }>> = {
+  zap: Zap,
+  utensils: UtensilsCrossed,
+  stethoscope: Stethoscope,
+  heartpulse: HeartPulse,
+  wrench: Wrench,
+  car: Car,
+  hotel: Hotel,
+  building2: Building2,
+  shoppingbag: ShoppingBag,
+  shieldcheck: ShieldCheck,
+  shield: Shield,
+  briefcase: Briefcase,
+  graduationcap: GraduationCap,
+  truck: Truck,
+  scissors: Scissors,
+  camera: Camera,
+  shirt: Shirt,
+  smartphone: Smartphone,
+  laptop: Laptop,
+  armchair: Armchair,
+  landmark: Landmark,
+  printer: Printer,
+  home: Home,
+  layers: Layers,
+};
+
 export default function CategoryIcon({
   slug = "",
   name = "",
@@ -36,6 +72,12 @@ export default function CategoryIcon({
   className = "",
   color = "currentColor",
 }: CategoryIconProps) {
+  const exactKey = (iconName || "").trim().toLowerCase();
+  if (exactKey && EXACT_ICON_MAP[exactKey]) {
+    const ExactIcon = EXACT_ICON_MAP[exactKey];
+    return <ExactIcon size={size} color={color} className={className} />;
+  }
+
   const normalized = (slug || name || iconName).toLowerCase();
 
   if (normalized.includes("health") || normalized.includes("hospital") || normalized.includes("doctor") || normalized.includes("clinic") || normalized.includes("stethoscope")) {
@@ -53,8 +95,8 @@ export default function CategoryIcon({
   if (normalized.includes("educat") || normalized.includes("school") || normalized.includes("college") || normalized.includes("coach") || normalized.includes("graduation")) {
     return <GraduationCap size={size} color={color} className={className} />;
   }
-  if (normalized.includes("beauty") || normalized.includes("salon") || normalized.includes("spa") || normalized.includes("hair")) {
-    return <Sparkles size={size} color={color} className={className} />;
+  if (normalized.includes("beauty") || normalized.includes("salon") || normalized.includes("spa") || normalized.includes("hair") || normalized.includes("scissors")) {
+    return <Scissors size={size} color={color} className={className} />;
   }
   if (normalized.includes("real-estate") || normalized.includes("builder") || normalized.includes("contractor") || normalized.includes("property")) {
     return <Building2 size={size} color={color} className={className} />;

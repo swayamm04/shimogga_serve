@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { businessAPI, categoryAPI } from "@/lib/api";
 import { useCity } from "@/context/CityContext";
 import { getWhatsAppListingUrl } from "@/data/cities";
+import CategoryIcon from "@/components/CategoryIcon";
 import {
   Search,
   MapPin,
@@ -14,7 +15,7 @@ import {
   ShieldCheck,
   X,
   RotateCcw,
-  Sparkles,
+  Scissors,
   ArrowRight,
   Star,
   CheckCircle2,
@@ -22,7 +23,6 @@ import {
   Layers,
   Award,
   ChevronRight,
-  TrendingUp,
   Stethoscope,
   UtensilsCrossed,
   Wrench,
@@ -35,22 +35,26 @@ import {
 function HomePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { selectedCity, setSelectedCity, cities, areas } = useCity();
+  const { selectedCity, setSelectedCity, cities } = useCity();
 
   // URL Query Sync
   const urlCity = searchParams.get("city");
   const urlCategory = searchParams.get("category");
   const urlSearch = searchParams.get("search");
-  const urlArea = searchParams.get("area");
 
   // State
   const [searchTerm, setSearchTerm] = useState(urlSearch || "");
   const [selectedCategory, setSelectedCategory] = useState(urlCategory || "all");
-  const [selectedArea, setSelectedArea] = useState(urlArea || "all");
 
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Live Autocomplete Suggestions State
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestionBusinesses, setSuggestionBusinesses] = useState<any[]>([]);
+  const [suggestionLoading, setSuggestionLoading] = useState(false);
 
   // Sync city from URL if present
   useEffect(() => {
@@ -66,13 +70,7 @@ function HomePageContent() {
   useEffect(() => {
     if (urlCategory !== null) setSelectedCategory(urlCategory || "all");
     if (urlSearch !== null) setSearchTerm(urlSearch || "");
-    if (urlArea !== null) setSelectedArea(urlArea || "all");
-  }, [urlCategory, urlSearch, urlArea]);
-
-  // Reset selected area when city changes
-  useEffect(() => {
-    setSelectedArea("all");
-  }, [selectedCity]);
+  }, [urlCategory, urlSearch]);
 
   // Load Categories once
   useEffect(() => {
@@ -80,15 +78,19 @@ function HomePageContent() {
       .getAll()
       .then((res) => {
         if (res.success && res.data) {
-          setCategories(res.data);
+          const sorted = [...res.data].sort((a: any, b: any) =>
+            String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
+          );
+          setCategories(sorted);
         }
       })
       .catch((err) => console.error("Error loading categories:", err));
   }, []);
 
-  // Fetch businesses whenever filters or city change
+  // Fetch businesses automatically whenever filters, city, or search text change
   useEffect(() => {
-    async function loadBusinesses() {
+    let active = true;
+    const timer = setTimeout(async () => {
       setLoading(true);
       try {
         const params: Record<string, string | number> = {
@@ -97,35 +99,83 @@ function HomePageContent() {
         };
         if (searchTerm.trim()) params.search = searchTerm.trim();
         if (selectedCategory && selectedCategory !== "all") params.category = selectedCategory;
-        if (selectedArea && selectedArea !== "all" && !selectedArea.startsWith("All ")) {
-          params.area = selectedArea;
-        }
 
         const res = await businessAPI.getAll(params);
+        if (!active) return;
         if (res.success && res.data) {
           setBusinesses(res.data);
         } else {
           setBusinesses([]);
         }
       } catch (err) {
+        if (!active) return;
         console.error("Failed to load directory data:", err);
         setBusinesses([]);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
+    }, searchTerm.trim() ? 160 : 0);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [selectedCity, searchTerm, selectedCategory]);
+
+  // Live autocomplete suggestions as the user types
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (!trimmed) {
+      setSuggestionBusinesses([]);
+      setSuggestionLoading(false);
+      return;
     }
-    loadBusinesses();
-  }, [selectedCity, searchTerm, selectedCategory, selectedArea]);
+
+    let active = true;
+    setSuggestionLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await businessAPI.getAll({
+          city: selectedCity,
+          search: trimmed,
+          limit: 6,
+        });
+        if (!active) return;
+        setSuggestionBusinesses(res.success && Array.isArray(res.data) ? res.data : []);
+      } catch {
+        if (!active) return;
+        setSuggestionBusinesses([]);
+      } finally {
+        if (active) setSuggestionLoading(false);
+      }
+    }, 140);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [searchTerm, selectedCity]);
+
+  // Dismiss suggestions dropdown when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowSuggestions(false);
     document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
   };
 
   const handleResetFilters = () => {
     setSearchTerm("");
     setSelectedCategory("all");
-    setSelectedArea("all");
   };
 
   const handleActionClick = (e: React.MouseEvent, bizId: string, action: "call" | "whatsapp" | "website") => {
@@ -136,36 +186,47 @@ function HomePageContent() {
   const activeCategoryObj = categories.find((c) => c.slug === selectedCategory);
   const hasActiveFilters =
     searchTerm.trim() !== "" ||
-    (selectedCategory !== "all" && selectedCategory !== "") ||
-    (selectedArea !== "all" && selectedArea !== "");
+    (selectedCategory !== "all" && selectedCategory !== "");
 
   const whatsAppListingHref = getWhatsAppListingUrl(selectedCity);
 
   // Popular category quick shortcuts
   const popularCategories = [
-    { name: "Hospitals & Doctors", slug: "healthcare-hospitals", icon: Stethoscope },
-    { name: "Restaurants & Dining", slug: "restaurants-cafes", icon: UtensilsCrossed },
-    { name: "Home Repairs & Electricians", slug: "home-services-repairs", icon: Wrench },
-    { name: "Automobile & Garages", slug: "automobile-garages", icon: Car },
-    { name: "Education & Coaching", slug: "education-coaching", icon: GraduationCap },
-    { name: "Salons & Wellness", slug: "beauty-salon-spa", icon: Sparkles },
-    { name: "Real Estate & Builders", slug: "real-estate-builders", icon: Building2 },
-    { name: "Retail & Shopping", slug: "retail-shopping", icon: ShoppingBag },
+    { name: "Health & Medical", slug: "health-medical", icon: Stethoscope },
+    { name: "Food & Beverage", slug: "food-beverage", icon: UtensilsCrossed },
+    { name: "Services & Repairs", slug: "services-repairs", icon: Wrench },
+    { name: "Automotive & Vehicles", slug: "automotive-vehicles", icon: Car },
+    { name: "Education & Training", slug: "education-training", icon: GraduationCap },
+    { name: "Beauty, Salon & Spa", slug: "beauty-salon-spa", icon: Scissors },
+    { name: "Construction & Building", slug: "construction-building", icon: Building2 },
+    { name: "Retail & General Stores", slug: "retail-general-stores", icon: ShoppingBag },
   ];
 
-  // Dynamic / Top Categories merged with live database categories (and photos)
+  // Dynamic / Top Categories synced directly from Backend DB / Admin Portal
   const displayCategories =
     categories.length > 0
-      ? categories.slice(0, 12).map((cat) => {
-          const match = popularCategories.find((p) => p.slug === cat.slug);
-          return {
-            name: cat.name,
-            slug: cat.slug,
-            icon: match ? match.icon : Layers,
-            image: cat.image || "",
-          };
-        })
-      : popularCategories.map((p) => ({ ...p, image: "" }));
+      ? categories.map((cat) => ({
+          name: cat.name,
+          slug: cat.slug,
+          iconName: cat.icon || "",
+        }))
+      : popularCategories.map((p) => ({
+          name: p.name,
+          slug: p.slug,
+          iconName: "",
+        }));
+
+  const trimmedQuery = searchTerm.trim().toLowerCase();
+  const categorySource = categories.length > 0 ? categories : popularCategories;
+  const matchingCategories = trimmedQuery
+    ? categorySource
+        .filter(
+          (cat) =>
+            String(cat.name || "").toLowerCase().includes(trimmedQuery) ||
+            String(cat.slug || "").toLowerCase().includes(trimmedQuery)
+        )
+        .slice(0, 3)
+    : [];
 
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>
@@ -181,7 +242,8 @@ function HomePageContent() {
           backgroundRepeat: "no-repeat",
           color: "#ffffff",
           padding: "clamp(3.2rem, 6vw, 5.5rem) 0 clamp(3.5rem, 7vw, 6rem)",
-          overflow: "hidden",
+          overflow: "visible",
+          zIndex: 20,
         }}
       >
         <div className="container" style={{ position: "relative", zIndex: 2 }}>
@@ -230,174 +292,252 @@ function HomePageContent() {
               Direct 1-tap phone and WhatsApp access to verified hospitals, pure-veg restaurants, expert electricians, mechanics, and local stores. Zero middleman fees.
             </p>
 
-            {/* ── RESPONSIVE UNIFIED SEARCH BAR ── */}
-            <form
-              onSubmit={handleHeroSearch}
-              className="hero-search-form"
-            >
-              {/* 1. City Dropdown Selector */}
-              <div className="hero-search-city">
-                <MapPin size={17} color="#044324" />
-                <select
-                  value={selectedCity}
-                  onChange={(e) => setSelectedCity(e.target.value)}
-                  suppressHydrationWarning
-                  style={{
-                    border: "none",
-                    outline: "none",
-                    background: "transparent",
-                    color: "var(--primary)",
-                    fontSize: "0.9rem",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    width: "100%",
-                  }}
-                  title="Choose City"
-                >
-                  {cities.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {/* ── RESPONSIVE UNIFIED AUTO-SEARCH BAR WITH LIVE SUGGESTIONS ── */}
+            <div ref={searchWrapRef} className="hero-search-wrapper">
+              <form
+                onSubmit={handleHeroSearch}
+                className="hero-search-form"
+              >
+                {/* 1. Keyword Auto-Search Input */}
+                <div className="hero-search-input-wrap">
+                  <Search size={18} color="#64748b" />
+                  <input
+                    type="text"
+                    aria-autocomplete="list"
+                    aria-expanded={showSuggestions && searchTerm.trim().length > 0}
+                    placeholder={`Search doctor, electrician, car garage, salon in ${selectedCity}...`}
+                    value={searchTerm}
+                    onFocus={() => {
+                      if (searchTerm.trim().length > 0) setShowSuggestions(true);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSearchTerm(val);
+                      setShowSuggestions(val.trim().length > 0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setShowSuggestions(false);
+                      }
+                    }}
+                    suppressHydrationWarning
+                    style={{
+                      border: "none",
+                      outline: "none",
+                      width: "100%",
+                      fontSize: "0.92rem",
+                      color: "var(--text)",
+                      background: "transparent",
+                      fontFamily: "inherit",
+                    }}
+                  />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchTerm("");
+                        setShowSuggestions(false);
+                      }}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        cursor: "pointer",
+                        color: "#94a3b8",
+                        padding: "0.2rem",
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                      title="Clear search"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
 
-              {/* 2. Keyword Search Input */}
-              <div className="hero-search-input-wrap">
-                <Search size={18} color="#64748b" />
-                <input
-                  type="text"
-                  placeholder={`Search doctor, electrician, car garage, salon in ${selectedCity}...`}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                {/* 2. Compact Search Icon Button */}
+                <button
+                  type="submit"
+                  aria-label="Search directory"
+                  title="Search"
                   suppressHydrationWarning
                   style={{
+                    width: "38px",
+                    height: "38px",
+                    borderRadius: "8px",
                     border: "none",
-                    outline: "none",
-                    width: "100%",
-                    fontSize: "0.92rem",
-                    color: "var(--text)",
-                    background: "transparent",
-                    fontFamily: "inherit",
+                    background: "#65a30d",
+                    color: "#ffffff",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    flexShrink: 0,
+                    transition: "background 0.15s ease",
                   }}
-                />
-                {searchTerm && (
+                >
+                  <Search size={16} />
+                </button>
+              </form>
+
+              {/* Live Typing Suggestions Dropdown */}
+              {showSuggestions && searchTerm.trim().length > 0 && (
+                <div className="hero-suggestions-dropdown">
+                  {/* Matching Categories */}
+                  {matchingCategories.length > 0 && (
+                    <div style={{ padding: "0.55rem 0.85rem 0.25rem", borderBottom: "1px solid #f1f5f9" }}>
+                      <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#64748b", marginBottom: "0.35rem" }}>
+                        Matching Categories
+                      </div>
+                      {matchingCategories.map((cat) => (
+                        <button
+                          key={cat.slug}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategory(cat.slug);
+                            setSearchTerm("");
+                            setShowSuggestions(false);
+                            document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
+                          }}
+                          style={{
+                            width: "100%",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            padding: "0.45rem 0.5rem",
+                            background: "transparent",
+                            border: "none",
+                            borderRadius: "6px",
+                            cursor: "pointer",
+                            textAlign: "left",
+                            color: "#0f172a",
+                          }}
+                          onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
+                          onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                        >
+                          <span style={{ display: "flex", alignItems: "center", gap: "0.55rem", fontSize: "0.86rem", fontWeight: 600 }}>
+                            <Layers size={15} color="#047857" />
+                            {cat.name}
+                          </span>
+                          <span style={{ fontSize: "0.72rem", color: "#047857", fontWeight: 600 }}>
+                            Category →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Matching Verified Businesses */}
+                  <div style={{ padding: "0.55rem 0.85rem" }}>
+                    <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#64748b", marginBottom: "0.35rem" }}>
+                      {suggestionLoading ? `Searching in ${selectedCity}...` : `Businesses in ${selectedCity}`}
+                    </div>
+
+                    {!suggestionLoading && suggestionBusinesses.length === 0 ? (
+                      <div style={{ padding: "0.55rem 0.4rem", fontSize: "0.83rem", color: "#64748b" }}>
+                        No direct business matches for &ldquo;{searchTerm.trim()}&rdquo; in {selectedCity}.
+                      </div>
+                    ) : (
+                      suggestionBusinesses.map((biz) => {
+                        const thumb = biz.media?.logo || biz.media?.coverImage;
+                        const catLabel = biz.category?.name || biz.categoryName || "Local Service";
+                        return (
+                          <Link
+                            key={biz._id || biz.slug}
+                            href={`/business/${biz.slug}`}
+                            onClick={() => setShowSuggestions(false)}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "0.75rem",
+                              padding: "0.5rem 0.55rem",
+                              borderRadius: "8px",
+                              textDecoration: "none",
+                              color: "#0f172a",
+                            }}
+                            onMouseEnter={(e) => (e.currentTarget.style.background = "#f8fafc")}
+                            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", minWidth: 0 }}>
+                              <div
+                                style={{
+                                  width: "36px",
+                                  height: "36px",
+                                  borderRadius: "8px",
+                                  background: "#ecfdf5",
+                                  color: "#047857",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  fontWeight: 800,
+                                  fontSize: "0.85rem",
+                                  overflow: "hidden",
+                                  flexShrink: 0,
+                                  border: "1px solid #d1fae5",
+                                }}
+                              >
+                                {thumb ? (
+                                  <img
+                                    src={thumb}
+                                    alt={biz.name}
+                                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                                  />
+                                ) : (
+                                  (biz.name || "V").charAt(0).toUpperCase()
+                                )}
+                              </div>
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                                  {biz.name}
+                                  {biz.isVerified && <CheckCircle2 size={13} color="#16a34a" style={{ flexShrink: 0 }} />}
+                                </div>
+                                <div style={{ fontSize: "0.74rem", color: "#64748b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                  {catLabel} • {biz.location?.area || biz.location?.city || selectedCity}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexShrink: 0 }}>
+                              {Number(biz.rating) > 0 && (
+                                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.2rem", fontSize: "0.74rem", fontWeight: 700, color: "#15803d", background: "#f0fdf4", padding: "0.15rem 0.4rem", borderRadius: "4px" }}>
+                                  <Star size={11} fill="#15803d" color="#15803d" /> {Number(biz.rating).toFixed(1)}
+                                </span>
+                              )}
+                              <ChevronRight size={15} color="#94a3b8" />
+                            </div>
+                          </Link>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* View all filtered results below */}
                   <button
                     type="button"
-                    onClick={() => setSearchTerm("")}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      cursor: "pointer",
-                      color: "#94a3b8",
-                      padding: "0.2rem",
+                    onClick={() => {
+                      setShowSuggestions(false);
+                      document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
                     }}
-                    title="Clear search"
+                    style={{
+                      width: "100%",
+                      padding: "0.65rem 0.9rem",
+                      background: "#f8fafc",
+                      border: "none",
+                      borderTop: "1px solid #e2e8f0",
+                      color: "#044324",
+                      fontSize: "0.82rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
                   >
-                    <X size={16} />
+                    <span>Show all results for &ldquo;{searchTerm.trim()}&rdquo; below</span>
+                    <ArrowRight size={14} />
                   </button>
-                )}
-              </div>
-
-              {/* 3. Category Dropdown Selector (Optional quick filter) */}
-              <div
-                className="desktop-only"
-                style={{
-                  alignItems: "center",
-                  gap: "0.45rem",
-                  padding: "0.6rem 0.85rem",
-                  background: "var(--surface-alt)",
-                  borderRadius: "var(--radius-sm)",
-                  flexShrink: 0,
-                  maxWidth: "180px",
-                }}
-              >
-                <Layers size={16} color="#044324" />
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  suppressHydrationWarning
-                  style={{
-                    border: "none",
-                    outline: "none",
-                    background: "transparent",
-                    color: "var(--text-secondary)",
-                    fontSize: "0.85rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    width: "100%",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                  title="Filter Category"
-                >
-                  <option value="all">All Categories</option>
-                  {categories.map((c) => (
-                    <option key={c._id || c.slug} value={c.slug}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* 4. Action Button */}
-              <button
-                type="submit"
-                className="btn-primary hero-search-btn"
-                suppressHydrationWarning
-              >
-                <Search size={16} /> Search
-              </button>
-            </form>
-
-            {/* Popular Fast-Filter Tags */}
-            <div className="hero-popular-tags">
-              <span style={{ fontSize: "0.8rem", color: "#c1d5c9", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                <TrendingUp size={13} color="#84cc16" /> Popular Searches:
-              </span>
-              {[
-                { label: "🏥 Hospitals", cat: "healthcare-hospitals" },
-                { label: "🍽️ Pure Veg Dining", cat: "restaurants-cafes" },
-                { label: "⚡ Electricians", cat: "home-services-repairs" },
-                { label: "🚗 Car Garages", cat: "automobile-garages" },
-                { label: "✂️ Salons", cat: "beauty-salon-spa" },
-              ].map((pill, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  suppressHydrationWarning
-                  onClick={() => {
-                    setSelectedCategory(pill.cat);
-                    document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  style={{
-                    background: selectedCategory === pill.cat ? "#84cc16" : "rgba(0, 0, 0, 0.45)",
-                    border: "1px solid rgba(255, 255, 255, 0.25)",
-                    borderRadius: "var(--radius-full)",
-                    color: selectedCategory === pill.cat ? "#044324" : "#ffffff",
-                    fontSize: "0.78rem",
-                    fontWeight: 600,
-                    padding: "0.3rem 0.75rem",
-                    cursor: "pointer",
-                    backdropFilter: "blur(4px)",
-                    transition: "all 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (selectedCategory !== pill.cat) {
-                      e.currentTarget.style.background = "rgba(255, 255, 255, 0.15)";
-                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.4)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (selectedCategory !== pill.cat) {
-                      e.currentTarget.style.background = "rgba(0, 0, 0, 0.45)";
-                      e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.25)";
-                    }
-                  }}
-                >
-                  {pill.label}
-                </button>
-              ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -477,103 +617,45 @@ function HomePageContent() {
                 Top Categories in {selectedCity}
               </h2>
             </div>
-            <button
-              onClick={() => {
-                setSelectedCategory("all");
-                document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
-              }}
-              suppressHydrationWarning
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "var(--primary)",
-                fontWeight: 700,
-                fontSize: "0.85rem",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.3rem",
-                cursor: "pointer",
-              }}
-            >
-              <span>View All</span>
-              <ChevronRight size={16} />
-            </button>
           </div>
 
           <div className="categories-grid">
             {displayCategories.map((cat, idx) => {
-              const IconComp = cat.icon;
               const isSelected = selectedCategory === cat.slug;
               return (
                 <button
                   key={cat.slug || idx}
                   type="button"
                   suppressHydrationWarning
+                  className={`category-tile-btn${isSelected ? " is-active" : ""}`}
                   onClick={() => {
                     setSelectedCategory(cat.slug);
                     document.getElementById("businesses")?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  style={{
-                    background: isSelected ? "var(--primary-accent-light)" : "var(--surface)",
-                    border: isSelected ? "2px solid var(--primary-accent)" : "1px solid var(--border)",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "1rem 0.75rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    textAlign: "center",
-                    gap: "0.6rem",
-                    cursor: "pointer",
-                    boxShadow: "var(--shadow-xs)",
-                    transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = "var(--primary-accent)";
-                    e.currentTarget.style.transform = "translateY(-3px)";
-                    e.currentTarget.style.boxShadow = "var(--shadow-md)";
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isSelected) {
-                      e.currentTarget.style.borderColor = "var(--border)";
-                    }
-                    e.currentTarget.style.transform = "translateY(0)";
-                    e.currentTarget.style.boxShadow = "var(--shadow-xs)";
-                  }}
                 >
-                  <div
-                    style={{
-                      width: "44px",
-                      height: "44px",
-                      borderRadius: "10px",
-                      background: isSelected ? "var(--primary)" : "var(--primary-accent-light)",
-                      color: isSelected ? "#ffffff" : "var(--primary)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      transition: "all 0.2s ease",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {cat.image ? (
-                      <img
-                        src={cat.image}
-                        alt={cat.name}
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                      />
-                    ) : (
-                      <IconComp size={22} color={isSelected ? "#84cc16" : "#044324"} />
-                    )}
+                  <div className="category-icon-box">
+                    <CategoryIcon
+                      slug={cat.slug}
+                      name={cat.name}
+                      iconName={cat.iconName}
+                      size={26}
+                      color={isSelected ? "#84cc16" : "#044324"}
+                    />
                   </div>
                   <span
                     style={{
-                      fontSize: "0.82rem",
+                      fontSize: "0.79rem",
                       fontWeight: 700,
-                      color: isSelected ? "var(--primary)" : "var(--text)",
+                      color: isSelected ? "#044324" : "#1e293b",
+                      background: isSelected ? "#ecfccb" : "transparent",
+                      padding: isSelected ? "0.18rem 0.55rem" : "0.18rem 0.25rem",
+                      borderRadius: "999px",
                       lineHeight: 1.3,
                       display: "-webkit-box",
                       WebkitLineClamp: 2,
                       WebkitBoxOrient: "vertical",
                       overflow: "hidden",
+                      transition: "all 0.2s ease",
                     }}
                   >
                     {cat.name}
@@ -610,46 +692,6 @@ function HomePageContent() {
               <div style={{ fontSize: "0.95rem", color: "var(--text-secondary)", fontWeight: 600 }}>
                 Showing <strong style={{ color: "var(--primary)", fontSize: "1.05rem" }}>{businesses.length}</strong> verified businesses in <strong>{selectedCity}</strong>
               </div>
-
-              {/* Area Locality Filter */}
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.35rem",
-                  padding: "0.35rem 0.75rem",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--border-strong)",
-                  background: "var(--surface-alt)",
-                  fontSize: "0.82rem",
-                }}
-              >
-                <MapPin size={14} color="#65a30d" />
-                <select
-                  value={selectedArea}
-                  onChange={(e) => setSelectedArea(e.target.value)}
-                  suppressHydrationWarning
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    outline: "none",
-                    color: "var(--text)",
-                    fontSize: "0.82rem",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                  }}
-                  title="Filter Locality"
-                >
-                  <option value="all">All {selectedCity} Localities</option>
-                  {areas
-                    .filter((a) => !a.startsWith("All "))
-                    .map((areaName, i) => (
-                      <option key={i} value={areaName}>
-                        {areaName}
-                      </option>
-                    ))}
-                </select>
-              </div>
             </div>
 
             {/* Filter Tags */}
@@ -675,32 +717,6 @@ function HomePageContent() {
                       onClick={() => setSelectedCategory("all")}
                       style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--primary)", padding: 0 }}
                       title="Clear category"
-                    >
-                      <X size={13} />
-                    </button>
-                  </span>
-                )}
-
-                {selectedArea !== "all" && (
-                  <span
-                    style={{
-                      background: "#ecfdf5",
-                      color: "#047857",
-                      border: "1px solid #a7f3d0",
-                      padding: "0.25rem 0.65rem",
-                      borderRadius: "var(--radius-full)",
-                      fontSize: "0.76rem",
-                      fontWeight: 700,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                    }}
-                  >
-                    Locality: {selectedArea}
-                    <button
-                      onClick={() => setSelectedArea("all")}
-                      style={{ background: "transparent", border: "none", cursor: "pointer", color: "#047857", padding: 0 }}
-                      title="Clear locality"
                     >
                       <X size={13} />
                     </button>
@@ -1242,7 +1258,7 @@ function HomePageContent() {
                   marginBottom: "1rem",
                 }}
               >
-                <Sparkles size={14} color="#84cc16" /> FOR LOCAL BUSINESSES IN {selectedCity.toUpperCase()}
+                <Award size={14} color="#84cc16" /> FOR LOCAL BUSINESSES IN {selectedCity.toUpperCase()}
               </div>
 
               <h2 style={{ fontSize: "clamp(1.6rem, 3.5vw, 2.3rem)", fontWeight: 800, lineHeight: 1.25, marginBottom: "0.75rem" }}>

@@ -1,22 +1,37 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { Mail, Lock, ShieldCheck, Building2, User } from "lucide-react";
+import { Mail, Lock, ShieldCheck, Eye, EyeOff } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login } = useAuth();
+  const { login, user, isLoading: authLoading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const redirectUrl = searchParams.get("redirect") || "";
+  const rawRedirect = searchParams.get("redirect") || "";
+  const redirectUrl = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "";
+
+  const resolveDestination = (role?: string) => {
+    if (redirectUrl) return redirectUrl;
+    if (role === "admin") return "/admin";
+    if (role === "business") return "/dashboard";
+    return "/";
+  };
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(resolveDestination(user.role));
+    }
+  }, [authLoading, user, redirectUrl, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,13 +40,7 @@ function LoginForm() {
 
     try {
       const res = await login(email, password);
-      if (res?.user?.role === "admin") {
-        router.push(redirectUrl || "/admin");
-      } else if (res?.user?.role === "business") {
-        router.push(redirectUrl || "/dashboard");
-      } else {
-        router.push(redirectUrl || "/services");
-      }
+      router.replace(resolveDestination(res?.user?.role));
     } catch (err: any) {
       setError(err.message || "Invalid email or password");
     } finally {
@@ -39,42 +48,49 @@ function LoginForm() {
     }
   };
 
-  const handleFillCredentials = (fillEmail: string, fillPass: string) => {
-    setEmail(fillEmail);
-    setPassword(fillPass);
-  };
+  if (authLoading || user) {
+    return (
+      <div
+        style={{
+          background: "#ffffff",
+          borderRadius: "12px",
+          border: "1px solid var(--border)",
+          padding: "2.25rem",
+          boxShadow: "var(--shadow-md)",
+          textAlign: "center",
+          color: "var(--text-muted)",
+          fontSize: "0.9rem",
+          fontWeight: 600,
+        }}
+      >
+        {user ? "Already signed in. Redirecting to your portal..." : "Checking session..."}
+      </div>
+    );
+  }
 
   return (
     <div
       style={{
         background: "#ffffff",
-        borderRadius: "8px",
-        border: "1px solid #cbd5e1",
+        borderRadius: "12px",
+        border: "1px solid var(--border)",
         padding: "2.25rem",
-        boxShadow: "var(--shadow-sm)",
+        boxShadow: "var(--shadow-md)",
       }}
     >
       <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-        <div
-          style={{
-            width: "42px",
-            height: "42px",
-            borderRadius: "6px",
-            background: "#0f2942",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "#ffffff",
-            fontWeight: 800,
-            fontSize: "1.2rem",
-            marginBottom: "0.85rem",
-          }}
-        >
-          S
+        <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: "0.85rem" }}>
+          <img
+            src="/logo.png"
+            alt="Vishwaas"
+            style={{ height: "46px", width: "auto", objectFit: "contain" }}
+          />
         </div>
-        <h1 style={{ fontSize: "1.5rem", fontWeight: 800, color: "#0f172a" }}>Sign In to Shivamogga Services</h1>
-        <p style={{ color: "#64748b", fontSize: "0.85rem", marginTop: "0.2rem" }}>
-          Access your merchant dashboard, customer leads &amp; account settings
+        <h1 style={{ fontSize: "1.45rem", fontWeight: 800, color: "var(--primary)" }}>
+          Portal Sign In
+        </h1>
+        <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: "0.3rem", lineHeight: 1.5 }}>
+          Sign in as Super Admin, assigned Admin, or provisioned Merchant using your credentials
         </p>
       </div>
 
@@ -85,7 +101,7 @@ function LoginForm() {
             border: "1px solid #fecaca",
             color: "#b91c1c",
             padding: "0.75rem",
-            borderRadius: "6px",
+            borderRadius: "8px",
             fontSize: "0.82rem",
             marginBottom: "1.25rem",
           }}
@@ -99,36 +115,67 @@ function LoginForm() {
           <label className="form-label">
             Email Address
           </label>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", border: "1px solid #cbd5e1", borderRadius: "6px", padding: "0.6rem 0.75rem", background: "#ffffff" }}>
-            <Mail size={16} color="#64748b" />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "8px",
+              padding: "0.65rem 0.85rem",
+              background: "#ffffff",
+            }}
+          >
+            <Mail size={16} color="#556f61" />
             <input
               type="email"
               required
-              placeholder="name@example.com"
+              placeholder="name@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              style={{ border: "none", outline: "none", width: "100%", fontSize: "0.88rem" }}
+              style={{ border: "none", outline: "none", width: "100%", fontSize: "0.88rem", color: "var(--text)" }}
             />
           </div>
         </div>
 
         <div>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.3rem" }}>
-            <label className="form-label" style={{ marginBottom: 0 }}>Password</label>
-            <Link href="/auth/forgot-password" style={{ fontSize: "0.78rem", color: "#ea580c", textDecoration: "none", fontWeight: 600 }}>
-              Forgot password?
-            </Link>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", border: "1px solid #cbd5e1", borderRadius: "6px", padding: "0.6rem 0.75rem", background: "#ffffff" }}>
-            <Lock size={16} color="#64748b" />
+          <label className="form-label">Password</label>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "8px",
+              padding: "0.65rem 0.85rem",
+              background: "#ffffff",
+            }}
+          >
+            <Lock size={16} color="#556f61" />
             <input
-              type="password"
+              type={showPassword ? "text" : "password"}
               required
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              style={{ border: "none", outline: "none", width: "100%", fontSize: "0.88rem" }}
+              style={{ border: "none", outline: "none", width: "100%", fontSize: "0.88rem", color: "var(--text)" }}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              style={{
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                color: "#64748b",
+                padding: "0.1rem",
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
           </div>
         </div>
 
@@ -136,50 +183,34 @@ function LoginForm() {
           type="submit"
           disabled={loading}
           className="btn-primary"
-          style={{ width: "100%", padding: "0.75rem", fontSize: "0.92rem", marginTop: "0.5rem" }}
+          style={{ width: "100%", padding: "0.8rem", fontSize: "0.92rem", marginTop: "0.5rem" }}
         >
           {loading ? "Signing In..." : "Sign In"}
         </button>
       </form>
 
-      <div style={{ textAlign: "center", marginTop: "1.5rem", fontSize: "0.85rem", color: "#64748b" }}>
-        Don&apos;t have an account yet?{" "}
-        <Link href="/auth/register-business" style={{ color: "#ea580c", fontWeight: 600, textDecoration: "none" }}>
-          Register your business
-        </Link>
-      </div>
-
-      {/* Discrete test/evaluation credentials helper */}
-      <div style={{ marginTop: "2rem", paddingTop: "1.25rem", borderTop: "1px solid #e2e8f0" }}>
-        <div style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "0.5rem" }}>
-          Test Credentials (Pre-fill)
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
-          <button
-            type="button"
-            onClick={() => handleFillCredentials("admin@shimogaservice.com", "admin123")}
-            className="btn-secondary"
-            style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}
-          >
-            Admin (admin123)
-          </button>
-          <button
-            type="button"
-            onClick={() => handleFillCredentials("owner@manipal.com", "owner123")}
-            className="btn-secondary"
-            style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}
-          >
-            Merchant: Manipal (owner123)
-          </button>
-          <button
-            type="button"
-            onClick={() => handleFillCredentials("user@gmail.com", "user123")}
-            className="btn-secondary"
-            style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}
-          >
-            Citizen User (user123)
-          </button>
-        </div>
+      <div
+        style={{
+          marginTop: "1.5rem",
+          padding: "0.85rem 1rem",
+          background: "var(--surface-alt)",
+          border: "1px solid var(--border)",
+          borderRadius: "8px",
+          fontSize: "0.78rem",
+          color: "var(--text-secondary)",
+          display: "flex",
+          alignItems: "flex-start",
+          gap: "0.55rem",
+          lineHeight: 1.5,
+        }}
+      >
+        <ShieldCheck size={16} color="#044324" style={{ flexShrink: 0, marginTop: "2px" }} />
+        <span>
+          Accounts are provisioned exclusively by the Super Admin. Need listing credentials for your business?{" "}
+          <Link href="/auth/register-business" style={{ color: "var(--primary)", fontWeight: 700, textDecoration: "none" }}>
+            Request onboarding &rarr;
+          </Link>
+        </span>
       </div>
     </div>
   );
@@ -187,7 +218,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div style={{ background: "#f8fafc", minHeight: "85vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "3rem 1.5rem" }}>
+    <div style={{ background: "var(--bg)", minHeight: "85vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "3rem 1.5rem" }}>
       <div style={{ maxWidth: "440px", width: "100%" }}>
         <Suspense fallback={<div style={{ textAlign: "center" }}>Loading login form...</div>}>
           <LoginForm />

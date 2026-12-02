@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Shivamogga Services",
-  description: "Privacy policy for Shivamogga Services. How we collect, store, and protect user and merchant information.",
+  title: "Privacy Policy",
+  description:
+    "Privacy policy for Vishwaas Verified Directory. How we collect, store, and protect user and merchant information.",
 };
 
 const sections = [
@@ -17,7 +18,7 @@ const sections = [
   },
   {
     title: "No Sale of Personal Data",
-    content: "Shivamogga Services never sells, leases, or trades consumer phone numbers or merchant personal contact information to third-party telemarketers or advertisers.",
+    content: "Vishwaas never sells, leases, or trades consumer phone numbers or merchant personal contact information to third-party telemarketers or advertisers.",
   },
   {
     title: "Security and Data Protection",
@@ -36,16 +37,16 @@ const sections = [
 export default function PrivacyPage() {
   return (
     <div style={{ background: "#f8fafc", minHeight: "100vh", paddingBottom: "5rem" }}>
-      <section style={{ background: "#0f2942", color: "#ffffff", padding: "3.5rem 0", borderBottom: "1px solid #1e3a5f" }}>
+      <section style={{ background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)", color: "#ffffff", padding: "3.5rem 0", borderBottom: "1px solid rgba(132, 204, 22, 0.2)" }}>
         <div className="container" style={{ maxWidth: "860px", textAlign: "center" }}>
-          <span style={{ fontSize: "0.8rem", color: "#fdba74", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <span style={{ fontSize: "0.8rem", color: "#84cc16", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             LEGAL POLICIES
           </span>
-          <h1 style={{ fontSize: "2.2rem", fontWeight: 800, marginTop: "0.4rem", color: "#ffffff" }}>
+          <h1 style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.2rem)", fontWeight: 800, marginTop: "0.4rem", color: "#ffffff" }}>
             Privacy Policy
           </h1>
-          <p style={{ color: "#cbd5e1", fontSize: "0.95rem", marginTop: "0.5rem" }}>
-            Last revised: October 2026 • Applicable to Shivamogga Services
+          <p style={{ color: "#d7e6dc", fontSize: "0.95rem", marginTop: "0.5rem" }}>
+            Last revised: October 2026 • Applicable to Vishwaas
           </p>
         </div>
       </section>

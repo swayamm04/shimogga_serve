@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Phone, Mail, MapPin, ShieldCheck, MessageCircle, Heart } from "lucide-react";
+import { Phone, Mail, MapPin, ShieldCheck, Heart } from "lucide-react";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { useCity } from "@/context/CityContext";
-import { getWhatsAppListingUrl, CITIES_DATA } from "@/data/cities";
+import { getWhatsAppListingUrl } from "@/data/cities";
 
 export default function Footer() {
   const pathname = usePathname();
-  const { selectedCity, setSelectedCity } = useCity();
+  const { selectedCity, setSelectedCity, cities } = useCity();
   const whatsAppListingHref = getWhatsAppListingUrl(selectedCity);
 
   if (pathname?.startsWith("/admin")) {
@@ -46,7 +47,11 @@ export default function Footer() {
               </Link>
             </div>
             <p style={{ fontSize: "0.85rem", lineHeight: "1.65", color: "#87a895", marginBottom: "1.25rem" }}>
-              Karnataka&apos;s verified local business and essential services directory covering {selectedCity} and 12 prominent Karnataka cities. Direct telephone and WhatsApp connectivity with verified physical store locations.
+              Karnataka&apos;s verified local business and essential services directory covering{" "}
+              {cities.length > 1
+                ? `${selectedCity} and ${cities.length} configured Karnataka city hubs`
+                : `${selectedCity} and local Karnataka hubs`}
+              . Direct telephone and WhatsApp connectivity with verified physical store locations.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem", fontSize: "0.82rem" }}>
               <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#cbe0d3" }}>
@@ -167,7 +172,7 @@ export default function Footer() {
                   border: "1px solid rgba(132, 204, 22, 0.25)",
                 }}
               >
-                <MessageCircle size={15} color="#84cc16" /> List Business (WhatsApp)
+                <WhatsAppIcon size={15} color="#84cc16" /> List Business (WhatsApp)
               </a>
               <Link
                 href="/auth/login"
@@ -219,30 +224,36 @@ export default function Footer() {
               KARNATAKA CITY HUBS
             </h4>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
-              {CITIES_DATA.map((c) => {
-                const isActive = selectedCity === c.name;
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => setSelectedCity(c.name)}
-                    suppressHydrationWarning
-                    style={{
-                      fontSize: "0.76rem",
-                      padding: "0.3rem 0.6rem",
-                      background: isActive ? "var(--primary-accent)" : "rgba(255, 255, 255, 0.06)",
-                      borderRadius: "6px",
-                      color: isActive ? "#ffffff" : "#cbe0d3",
-                      border: isActive ? "1px solid var(--primary-accent-bright)" : "1px solid rgba(255, 255, 255, 0.1)",
-                      cursor: "pointer",
-                      fontWeight: isActive ? 800 : 500,
-                      transition: "all 0.15s ease",
-                    }}
-                    title={`View directory for ${c.name}`}
-                  >
-                    {c.name}
-                  </button>
-                );
-              })}
+              {cities.length === 0 ? (
+                <span style={{ fontSize: "0.78rem", color: "#87a895" }}>
+                  No cities added yet.
+                </span>
+              ) : (
+                cities.map((c) => {
+                  const isActive = selectedCity === c.name;
+                  return (
+                    <button
+                      key={c.id}
+                      onClick={() => setSelectedCity(c.name)}
+                      suppressHydrationWarning
+                      style={{
+                        fontSize: "0.76rem",
+                        padding: "0.3rem 0.6rem",
+                        background: isActive ? "var(--primary-accent)" : "rgba(255, 255, 255, 0.06)",
+                        borderRadius: "6px",
+                        color: isActive ? "#ffffff" : "#cbe0d3",
+                        border: isActive ? "1px solid var(--primary-accent-bright)" : "1px solid rgba(255, 255, 255, 0.1)",
+                        cursor: "pointer",
+                        fontWeight: isActive ? 800 : 500,
+                        transition: "all 0.15s ease",
+                      }}
+                      title={`View directory for ${c.name}`}
+                    >
+                      {c.name}
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

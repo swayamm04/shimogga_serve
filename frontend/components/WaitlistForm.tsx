@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, MapPin } from "lucide-react";
+import CustomSelect from "@/components/CustomSelect";
 
 export default function WaitlistForm() {
   const [submitted, setSubmitted] = useState(false);
@@ -67,18 +68,19 @@ export default function WaitlistForm() {
         />
       </div>
       <div>
-        <select
+        <CustomSelect
           value={taluk}
-          onChange={(e) => setTaluk(e.target.value)}
-          className="form-select"
-        >
-          <option value="Bhadravathi">Bhadravathi Taluk</option>
-          <option value="Sagar">Sagar / Jog Falls Area</option>
-          <option value="Thirthahalli">Thirthahalli Taluk</option>
-          <option value="Shikaripura">Shikaripura Taluk</option>
-          <option value="Soraba">Soraba Taluk</option>
-          <option value="Hosanagara">Hosanagara Taluk</option>
-        </select>
+          onChange={setTaluk}
+          leftIcon={<MapPin size={15} color="#044324" />}
+          options={[
+            { value: "Bhadravathi", label: "Bhadravathi Taluk" },
+            { value: "Sagar", label: "Sagar / Jog Falls Area" },
+            { value: "Thirthahalli", label: "Thirthahalli Taluk" },
+            { value: "Shikaripura", label: "Shikaripura Taluk" },
+            { value: "Soraba", label: "Soraba Taluk" },
+            { value: "Hosanagara", label: "Hosanagara Taluk" },
+          ]}
+        />
       </div>
       <button
         type="submit"

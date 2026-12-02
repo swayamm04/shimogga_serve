@@ -11,6 +11,8 @@ const {
   createCategory,
   updateCategory,
   deleteCategory,
+  createCity,
+  deleteCity,
   getLeadsAdmin,
   getActivityLogsAdmin,
 } = require('../controllers/adminController');
@@ -32,5 +34,7 @@ router.get('/activity-logs', getActivityLogsAdmin);
 router.post('/categories', createCategory);
 router.put('/categories/:id', updateCategory);
 router.delete('/categories/:id', deleteCategory);
+router.post('/cities', createCity);
+router.delete('/cities/:id', deleteCity);
 
 module.exports = router;

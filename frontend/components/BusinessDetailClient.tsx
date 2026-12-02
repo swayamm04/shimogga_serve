@@ -2,17 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { leadAPI, businessAPI } from "@/lib/api";
+import { businessAPI } from "@/lib/api";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 import {
   Phone,
-  MessageCircle,
   MapPin,
   Globe,
   Clock,
   ShieldCheck,
   CheckCircle2,
   Share2,
-  Send,
   ExternalLink,
   Check,
   Award,
@@ -23,14 +22,6 @@ interface BusinessDetailClientProps {
 }
 
 export default function BusinessDetailClient({ business }: BusinessDetailClientProps) {
-  // Lead inquiry form state
-  const [inquiryName, setInquiryName] = useState("");
-  const [inquiryPhone, setInquiryPhone] = useState("");
-  const [inquiryEmail, setInquiryEmail] = useState("");
-  const [inquiryService, setInquiryService] = useState("");
-  const [inquiryMessage, setInquiryMessage] = useState("");
-  const [inquirySending, setInquirySending] = useState(false);
-  const [inquirySuccess, setInquirySuccess] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const handleTrackAction = (action: "call" | "whatsapp" | "website" | "directions") => {
@@ -56,35 +47,6 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
-    }
-  };
-
-  const handleSendInquiry = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!business?._id || !inquiryName || !inquiryPhone || !inquiryMessage) return;
-
-    setInquirySending(true);
-    try {
-      const res = await leadAPI.submit({
-        businessId: business._id,
-        customerName: inquiryName,
-        customerPhone: inquiryPhone,
-        customerEmail: inquiryEmail,
-        serviceNeeded: inquiryService,
-        message: inquiryMessage,
-      });
-      if (res.success) {
-        setInquirySuccess(true);
-        setInquiryName("");
-        setInquiryPhone("");
-        setInquiryEmail("");
-        setInquiryService("");
-        setInquiryMessage("");
-      }
-    } catch (err: any) {
-      alert(err.message || "Failed to send inquiry");
-    } finally {
-      setInquirySending(false);
     }
   };
 
@@ -254,7 +216,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
               className="btn-whatsapp"
               style={{ padding: "0.65rem 1.25rem", fontSize: "0.9rem" }}
             >
-              <MessageCircle size={16} /> WhatsApp
+              <WhatsAppIcon size={16} /> WhatsApp
             </a>
 
             {business.location?.googleMapUrl && (
@@ -435,90 +397,6 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
 
           {/* Right Column: Sidebar */}
           <aside style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-            {/* Direct Inquiry Form */}
-            <div style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
-              <h3 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.25rem" }}>
-                Send Direct Message
-              </h3>
-              <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "1.15rem" }}>
-                Reach {business.name} directly for pricing, quotes, or service appointments.
-              </p>
-
-              {inquirySuccess ? (
-                <div
-                  style={{
-                    background: "#ecfdf5",
-                    border: "1px solid #a7f3d0",
-                    padding: "1rem",
-                    borderRadius: "var(--radius-sm)",
-                    color: "#065f46",
-                    fontSize: "0.85rem",
-                    lineHeight: 1.55,
-                  }}
-                >
-                  <b>Inquiry Submitted Successfully!</b> The merchant has received your request and will contact you directly at {inquiryPhone || "your phone number"}.
-                </div>
-              ) : (
-                <form onSubmit={handleSendInquiry} style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-                  <div>
-                    <label className="form-label">Your Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Suresh Gowda"
-                      value={inquiryName}
-                      onChange={(e) => setInquiryName(e.target.value)}
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="form-label">Phone Number *</label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="+91 94481 ..."
-                      value={inquiryPhone}
-                      onChange={(e) => setInquiryPhone(e.target.value)}
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="form-label">Service or Requirement</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Consultation, Rate Inquiry"
-                      value={inquiryService}
-                      onChange={(e) => setInquiryService(e.target.value)}
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="form-label">Message / Question *</label>
-                    <textarea
-                      required
-                      rows={3}
-                      placeholder="Mention your requirements, preferred timing, or questions..."
-                      value={inquiryMessage}
-                      onChange={(e) => setInquiryMessage(e.target.value)}
-                      className="form-textarea"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={inquirySending}
-                    className="btn-primary"
-                    style={{ width: "100%", marginTop: "0.4rem" }}
-                  >
-                    <Send size={15} /> {inquirySending ? "Sending..." : "Submit Inquiry"}
-                  </button>
-                </form>
-              )}
-            </div>
-
             {/* Working Hours Card */}
             <div style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.85rem" }}>

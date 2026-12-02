@@ -17,7 +17,7 @@ const categorySchema = new mongoose.Schema(
     },
     icon: {
       type: String,
-      default: 'Sparkles',
+      default: 'Layers',
     },
     emoji: {
       type: String,
@@ -30,6 +30,10 @@ const categorySchema = new mongoose.Schema(
     description: {
       type: String,
       default: '',
+    },
+    subcategories: {
+      type: [String],
+      default: [],
     },
     metaTitle: String,
     metaDescription: String,

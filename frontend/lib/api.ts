@@ -1,4 +1,5 @@
 // API Client for Shimoga Business Directory & SEO Platform
+import { scaleImageDownToMaxSize } from './imageCompress';
 
 const rawApiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 const API_BASE_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
@@ -33,15 +34,28 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   }
 
   const url = `${API_BASE_URL}${endpoint}`;
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error('Cannot connect to the API server. Please ensure the backend server is running on port 5000 and try again.');
+  }
 
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.message || `Request failed with status ${response.status}`);
+    if (response.status === 401 && endpoint !== '/auth/login') {
+      removeAuthToken();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth:unauthorized'));
+      }
+    }
+    const err = new Error(data.message || `Request failed with status ${response.status}`) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
   }
 
   return data as T;
@@ -96,8 +110,6 @@ export const businessAPI = {
     api.get<any>('/businesses/my/dashboard'),
   updateMyProfile: (data: any) =>
     api.put<any>('/businesses/my/profile', data),
-  renewSubscription: (duration: '1 month' | '6 months' | '1 year') =>
-    api.post<any>('/businesses/my/renew', { duration }),
 };
 
 // Admin API Endpoints
@@ -134,11 +146,27 @@ export const adminAPI = {
     api.put<any>(`/admin/categories/${id}`, data),
   deleteCategory: (id: string) =>
     api.delete<any>(`/admin/categories/${id}`),
+  createCity: (data: { name: string; district?: string; popularAreas?: string[] | string }) =>
+    api.post<any>('/admin/cities', data),
+  deleteCity: (id: string) =>
+    api.delete<any>(`/admin/cities/${id}`),
 };
 
-// Categories & Leads & Reviews
+// Categories & Cities & Leads & Reviews
 export const categoryAPI = {
   getAll: () => api.get<any>('/categories'),
+};
+
+export const cityAPI = {
+  getAll: () => api.get<any>('/cities'),
+};
+
+export const timeAPI = {
+  getServerTime: () =>
+    request<{ success: boolean; serverTimeMs: number; iso: string; timezone: string }>('/time', {
+      method: 'GET',
+      cache: 'no-store',
+    }),
 };
 
 export const leadAPI = {
@@ -160,4 +188,56 @@ export const reviewAPI = {
     rating: number;
     comment: string;
   }) => api.post<any>('/reviews', reviewData),
+};
+
+// Upload API Endpoints (Cloudinary)
+export const uploadAPI = {
+  uploadSingle: async (file: File, folder = 'general'): Promise<{ success: boolean; url: string; publicId?: string }> => {
+    const scaledFile = await scaleImageDownToMaxSize(file);
+    const token = getAuthToken();
+    const formData = new FormData();
+    formData.append('folder', folder);
+    formData.append('image', scaledFile);
+
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/upload/single`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.url) {
+      throw new Error(data.message || `Upload failed with status ${response.status}`);
+    }
+    return data;
+  },
+  uploadMultiple: async (files: File[], folder = 'gallery'): Promise<{ success: boolean; urls: string[] }> => {
+    const scaledFiles = await Promise.all(files.map((file) => scaleImageDownToMaxSize(file)));
+    const token = getAuthToken();
+    const formData = new FormData();
+    formData.append('folder', folder);
+    scaledFiles.forEach((file) => formData.append('images', file));
+
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/upload/multiple`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(data.urls)) {
+      throw new Error(data.message || `Upload failed with status ${response.status}`);
+    }
+    return data;
+  },
 };

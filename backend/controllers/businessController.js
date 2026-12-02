@@ -1,8 +1,11 @@
 const Business = require('../models/Business');
+const User = require('../models/User');
 const Category = require('../models/Category');
 const VisitLog = require('../models/VisitLog');
 const Lead = require('../models/Lead');
 const Review = require('../models/Review');
+const { ensureCloudinaryUrl } = require('../config/cloudinary');
+const { buildActivePublicBusinessFilter, syncBusinessAndOwnerState } = require('../utils/subscriptionSync');
 
 // Helper to create slug
 const createSlug = (name) => {
@@ -31,17 +34,19 @@ exports.getBusinesses = async (req, res) => {
       sortBy = 'seo', // 'seo' | 'rating' | 'reviews' | 'newest'
     } = req.query;
 
-    const query = { status: 'approved' };
+    const query = buildActivePublicBusinessFilter();
 
     // Search query (name, description, area, tags)
     if (search && search.trim() !== '') {
-      const searchRegex = new RegExp(search.trim(), 'i');
+      const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escapedSearch, 'i');
       query.$or = [
         { name: searchRegex },
         { description: searchRegex },
         { tagline: searchRegex },
         { 'location.area': searchRegex },
         { categoryName: searchRegex },
+        { subcategory: searchRegex },
         { tags: { $in: [searchRegex] } },
         { services: { $in: [searchRegex] } },
       ];
@@ -136,9 +141,8 @@ exports.getBusinesses = async (req, res) => {
 exports.getFeaturedBusinesses = async (req, res) => {
   try {
     const businesses = await Business.find({
-      status: 'approved',
+      ...buildActivePublicBusinessFilter(),
       isFeatured: true,
-      'subscription.status': { $in: ['active', 'expiring_soon'] },
     })
       .populate('category', 'name slug icon emoji')
       .sort({ priorityScore: -1, rating: -1 })
@@ -170,8 +174,20 @@ exports.getBusinessBySlug = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Business not found' });
     }
 
-    // Refresh subscription status
-    business.updateSubscriptionStatus();
+    // Refresh subscription status & sync owner credential state
+    const { status } = await syncBusinessAndOwnerState(business, User);
+
+    // Hide expired or unapproved businesses from public viewers
+    if (
+      business.status !== 'approved' ||
+      status === 'expired' ||
+      new Date(business.subscription.expiryDate) <= new Date()
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: 'This business listing is currently unavailable because its subscription has expired.',
+      });
+    }
 
     // Increment page views metric
     business.metrics.totalViews = (business.metrics.totalViews || 0) + 1;
@@ -189,11 +205,11 @@ exports.getBusinessBySlug = async (req, res) => {
     // Fetch latest reviews for this business
     const reviews = await Review.find({ business: business._id }).sort({ createdAt: -1 }).limit(10);
 
-    // Fetch related businesses in same category
+    // Fetch related active businesses in same category
     const related = await Business.find({
       category: business.category,
       _id: { $ne: business._id },
-      status: 'approved',
+      ...buildActivePublicBusinessFilter(),
     })
       .limit(4)
       .select('name slug tagline media rating reviewsCount location categoryName');
@@ -327,6 +343,8 @@ exports.updateMyBusiness = async (req, res) => {
 
     const {
       name,
+      category,
+      subcategory,
       tagline,
       description,
       contact,
@@ -341,7 +359,22 @@ exports.updateMyBusiness = async (req, res) => {
 
     if (name && name !== business.name) {
       business.name = name;
-      // Optionally update slug if requested
+    }
+    if (req.user.role === 'admin') {
+      if (category) {
+        let catDoc = null;
+        if (String(category).match(/^[0-9a-fA-F]{24}$/)) {
+          catDoc = await Category.findById(category);
+        } else {
+          catDoc = await Category.findOne({ slug: category });
+        }
+        if (catDoc) {
+          business.category = catDoc._id;
+          business.categoryName = catDoc.name;
+          business.categorySlug = catDoc.slug;
+        }
+      }
+      if (subcategory !== undefined) business.subcategory = String(subcategory).trim();
     }
     if (tagline !== undefined) business.tagline = tagline;
     if (description !== undefined) business.description = description;
@@ -357,13 +390,26 @@ exports.updateMyBusiness = async (req, res) => {
     if (amenities) business.amenities = amenities;
     if (tags) business.tags = tags;
     if (media) {
-      business.media = { ...business.media.toObject(), ...media };
+      const updatedMedia = { ...business.media.toObject(), ...media };
+      if (updatedMedia.coverImage) {
+        updatedMedia.coverImage = await ensureCloudinaryUrl(updatedMedia.coverImage, 'vishwaas/businesses/covers');
+      }
+      if (updatedMedia.logo) {
+        updatedMedia.logo = await ensureCloudinaryUrl(updatedMedia.logo, 'vishwaas/businesses/logos');
+      }
+      if (Array.isArray(updatedMedia.gallery)) {
+        updatedMedia.gallery = await Promise.all(
+          updatedMedia.gallery.filter(Boolean).map((item) => ensureCloudinaryUrl(item, 'vishwaas/businesses/gallery'))
+        );
+      }
+      business.media = updatedMedia;
     }
     if (seo) {
       business.seo = { ...business.seo.toObject(), ...seo };
     }
 
     await business.save();
+    await business.populate('category', 'name slug icon emoji');
 
     res.status(200).json({
       success: true,
@@ -373,55 +419,5 @@ exports.updateMyBusiness = async (req, res) => {
   } catch (err) {
     console.error('Error updating business:', err);
     res.status(500).json({ success: false, message: 'Server error updating business profile' });
-  }
-};
-
-// @desc    Renew Business Subscription
-// @route   POST /api/businesses/my/renew
-// @access  Private (Role: 'business')
-exports.renewSubscription = async (req, res) => {
-  try {
-    const { duration = '1 year' } = req.body;
-
-    const business = await Business.findOne({ owner: req.user.id });
-    if (!business) {
-      return res.status(404).json({ success: false, message: 'Business not found' });
-    }
-
-    const now = new Date();
-    let currentExpiry = new Date(business.subscription.expiryDate);
-    // If already expired, start from now; otherwise add duration to current expiry
-    let baseDate = currentExpiry > now ? currentExpiry : now;
-    let newExpiry = new Date(baseDate);
-    let amount = 999;
-
-    if (duration === '1 month') {
-      newExpiry.setMonth(baseDate.getMonth() + 1);
-      amount = 999;
-    } else if (duration === '6 months') {
-      newExpiry.setMonth(baseDate.getMonth() + 6);
-      amount = 4999;
-    } else {
-      newExpiry.setFullYear(baseDate.getFullYear() + 1);
-      amount = 8999;
-    }
-
-    business.subscription.planDuration = duration;
-    business.subscription.amount += amount;
-    business.subscription.expiryDate = newExpiry;
-    business.subscription.status = 'active';
-    business.isFeatured = true;
-    business.priorityScore = 100;
-
-    await business.save();
-
-    res.status(200).json({
-      success: true,
-      message: `Subscription successfully renewed for ${duration}! Valid until ${newExpiry.toLocaleDateString()}`,
-      subscription: business.subscription,
-    });
-  } catch (err) {
-    console.error('Error renewing subscription:', err);
-    res.status(500).json({ success: false, message: 'Server error renewing subscription' });
   }
 };

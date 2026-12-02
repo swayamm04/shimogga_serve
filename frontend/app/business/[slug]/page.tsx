@@ -54,8 +54,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!business) {
     return {
-      title: "Business Not Found | Local Directory",
-      description: "The requested business profile could not be found in our verified local directory.",
+      title: "Business Not Found",
+      description: "The requested business profile could not be found in the Vishwaas verified local directory.",
       robots: { index: false, follow: false },
     };
   }
@@ -94,10 +94,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: `${business.name} | Verified Local Listing`,
+      title: `${business.name} | Verified Local Listing — Vishwaas`,
       description,
       url: canonicalUrl,
-      siteName: "Karnataka Local Services Directory",
+      siteName: "Vishwaas",
+      locale: "en_IN",
       type: "website",
       images: coverImage
         ? [
@@ -108,13 +109,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
               alt: `${business.name} storefront in ${area}`,
             },
           ]
-        : [],
+        : [
+            {
+              url: "/og-image.png",
+              width: 1200,
+              height: 630,
+              alt: `${business.name} on Vishwaas`,
+            },
+          ],
     },
     twitter: {
       card: "summary_large_image",
       title: `${business.name} - ${area}, ${city}`,
       description,
-      images: coverImage ? [coverImage] : [],
+      images: coverImage ? [coverImage] : ["/og-image.png"],
     },
     robots: {
       index: true,

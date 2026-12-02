@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { authAPI } from "@/lib/api";
 import { User, Phone, Mail, Lock, ShieldCheck, Building2, CheckCircle2 } from "lucide-react";
+import NoticeDialog, { NoticeDialogState } from "@/components/NoticeDialog";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -15,6 +17,7 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState("");
+  const [noticeDialog, setNoticeDialog] = useState<NoticeDialogState | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -24,7 +27,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.push("/auth/login?redirect=/profile");
+      router.replace("/auth/login?redirect=/profile");
       return;
     }
 
@@ -46,7 +49,12 @@ export default function ProfilePage() {
         await refreshUser();
       }
     } catch (err: any) {
-      alert(err.message || "Failed to update profile");
+      setNoticeDialog({
+        mode: "notice",
+        tone: "danger",
+        title: "Profile Update Failed",
+        message: err.message || "Failed to update profile",
+      });
     } finally {
       setSavingProfile(false);
     }
@@ -197,8 +205,7 @@ export default function ProfilePage() {
             <form onSubmit={handleChangePassword} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               <div>
                 <label className="form-label">Current Password</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   placeholder="••••••••"
                   value={currentPassword}
@@ -209,8 +216,7 @@ export default function ProfilePage() {
 
               <div>
                 <label className="form-label">New Password</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   placeholder="Minimum 6 characters"
                   value={newPassword}
@@ -231,6 +237,7 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+      <NoticeDialog dialog={noticeDialog} onClose={() => setNoticeDialog(null)} />
     </div>
   );
 }

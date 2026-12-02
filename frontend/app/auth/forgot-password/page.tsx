@@ -24,7 +24,7 @@ export default function ForgotPasswordPage() {
       const res = await authAPI.forgotPassword(email);
       if (res.success) {
         setMessage(res.message);
-        setResetCode(res.resetCode);
+        if (res.resetCode) setResetCode(res.resetCode);
       }
     } catch (err: any) {
       setError(err.message || "Failed to generate reset code");
@@ -38,12 +38,12 @@ export default function ForgotPasswordPage() {
       <div className="container" style={{ maxWidth: "460px", margin: "0 auto", padding: "0 1.5rem" }}>
         <div style={{ background: "#fff", borderRadius: "20px", border: "1px solid #e2e8f0", padding: "2.5rem", boxShadow: "0 10px 30px rgba(0,0,0,0.05)" }}>
           <div style={{ textAlign: "center", marginBottom: "1.8rem" }}>
-            <div style={{ width: "48px", height: "48px", borderRadius: "12px", background: "#fff7ed", color: "#FF6B00", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: "0.8rem" }}>
+            <div style={{ width: "48px", height: "48px", borderRadius: "12px", background: "var(--primary-accent-light)", color: "var(--primary)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: "0.8rem" }}>
               <KeyRound size={22} />
             </div>
-            <h1 style={{ fontSize: "1.5rem", fontWeight: 800, color: "#0f172a" }}>Forgot Password</h1>
-            <p style={{ color: "#64748b", fontSize: "0.88rem", marginTop: "0.3rem" }}>
-              Enter your registered email and we will send a 6-digit reset code.
+            <h1 style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--primary)" }}>Password Assistance</h1>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginTop: "0.3rem" }}>
+              Enter your assigned account email or contact the Super Admin to reset credentials.
             </p>
           </div>
 
@@ -57,29 +57,21 @@ export default function ForgotPasswordPage() {
             <div style={{ textAlign: "center" }}>
               <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", padding: "1rem", borderRadius: "10px", fontSize: "0.9rem", marginBottom: "1.5rem" }}>
                 ✓ {message}
-                {resetCode && (
-                  <div style={{ marginTop: "0.8rem", padding: "0.6rem", background: "#fff", borderRadius: "8px", border: "1px dashed #059669" }}>
-                    Your Verification Code: <b style={{ fontSize: "1.2rem", color: "#FF6B00" }}>{resetCode}</b>
-                  </div>
-                )}
               </div>
 
-              <button
-                onClick={() => router.push(`/auth/reset-password?code=${resetCode}`)}
+              <Link
+                href="/auth/login"
+                className="btn-primary"
                 style={{
                   width: "100%",
-                  background: "#FF6B00",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "8px",
+                  display: "inline-flex",
+                  justifyContent: "center",
                   padding: "0.8rem",
-                  fontWeight: 700,
-                  cursor: "pointer",
                   fontSize: "0.95rem",
                 }}
               >
-                Proceed to Reset Password →
-              </button>
+                Return to Sign In
+              </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
@@ -103,18 +95,14 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
+                className="btn-primary"
                 style={{
-                  background: "#FF6B00",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "8px",
+                  width: "100%",
                   padding: "0.8rem",
-                  fontWeight: 700,
                   fontSize: "0.95rem",
-                  cursor: "pointer",
                 }}
               >
-                {loading ? "Generating Code..." : "Send Reset Code"}
+                {loading ? "Submitting..." : "Request Password Assistance"}
               </button>
             </form>
           )}

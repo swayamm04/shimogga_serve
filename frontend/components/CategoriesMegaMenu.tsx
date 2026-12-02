@@ -3,9 +3,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { MEGA_CATEGORIES, MegaCategory } from "@/data/categoriesMegaMenu";
+import { categoryAPI } from "@/lib/api";
 import {
   Hotel,
   HeartPulse,
+  Stethoscope,
   Utensils,
   Car,
   Wrench,
@@ -13,13 +15,18 @@ import {
   Building2,
   Shirt,
   Smartphone,
-  Sparkles,
+  Camera,
   Armchair,
   Landmark,
   Printer,
   Briefcase,
   ShoppingBag,
   Laptop,
+  Zap,
+  ShieldCheck,
+  Truck,
+  Scissors,
+  Home,
   Layers,
   ChevronLeft,
   ChevronRight,
@@ -39,6 +46,8 @@ function getCategoryIcon(iconName: string) {
       return Hotel;
     case "HeartPulse":
       return HeartPulse;
+    case "Stethoscope":
+      return Stethoscope;
     case "Utensils":
       return Utensils;
     case "Car":
@@ -53,8 +62,20 @@ function getCategoryIcon(iconName: string) {
       return Shirt;
     case "Smartphone":
       return Smartphone;
+    case "Camera":
+      return Camera;
+    case "Scissors":
+      return Scissors;
     case "Sparkles":
-      return Sparkles;
+      return Scissors;
+    case "Zap":
+      return Zap;
+    case "ShieldCheck":
+      return ShieldCheck;
+    case "Truck":
+      return Truck;
+    case "Home":
+      return Home;
     case "Armchair":
       return Armchair;
     case "Landmark":
@@ -78,11 +99,59 @@ export default function CategoriesMegaMenu({
   selectedCity,
 }: CategoriesMegaMenuProps) {
   const router = useRouter();
+  const [megaCategories, setMegaCategories] = useState<MegaCategory[]>(MEGA_CATEGORIES);
   const [activeCategory, setActiveCategory] = useState<MegaCategory>(MEGA_CATEGORIES[0]);
   const menuRef = useRef<HTMLDivElement>(null);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+
+  // Sync live DB categories directly into Mega Menu (so every DB & admin-added category appears)
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    categoryAPI
+      .getAll()
+      .then((res) => {
+        if (!active || !res?.success || !Array.isArray(res.data) || res.data.length === 0) return;
+        const dbCats: any[] = res.data;
+        const mapped: MegaCategory[] = dbCats.map((dbCat) => {
+          const fallback = MEGA_CATEGORIES.find(
+            (m) => m.slug === dbCat.slug || m.name.toLowerCase() === String(dbCat.name || "").toLowerCase()
+          );
+          const baseSubs: string[] = fallback?.subcategories || [];
+          const dbSubs: string[] = Array.isArray(dbCat.subcategories) ? dbCat.subcategories : [];
+          const mergedSubs =
+            dbSubs.length > 0
+              ? dbSubs
+              : baseSubs;
+
+          return {
+            id: dbCat.slug || dbCat._id,
+            name: dbCat.name,
+            shortName: fallback?.shortName || String(dbCat.name || "").split("&")[0].trim(),
+            slug: dbCat.slug,
+            icon: dbCat.icon || fallback?.icon || "Layers",
+            image:
+              dbCat.image ||
+              fallback?.image ||
+              "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80",
+            description:
+              dbCat.description ||
+              fallback?.description ||
+              `Explore verified ${dbCat.name} services across ${selectedCity}.`,
+            subcategories: mergedSubs,
+          };
+        });
+
+        setMegaCategories(mapped);
+        setActiveCategory((prev) => mapped.find((c) => c.slug === prev.slug || c.id === prev.id) || mapped[0]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, selectedCity]);
 
   const checkScroll = () => {
     const el = tabsContainerRef.current;
@@ -282,7 +351,7 @@ export default function CategoriesMegaMenu({
               flex: 1,
             }}
           >
-            {MEGA_CATEGORIES.map((cat) => {
+            {megaCategories.map((cat) => {
               const isActive = activeCategory.id === cat.id;
               const CatIcon = getCategoryIcon(cat.icon);
               return (
@@ -493,8 +562,35 @@ export default function CategoriesMegaMenu({
             </div>
 
             {/* Subcategory Pills/Buttons Grid */}
-            <div className="megamenu-subcategories">
-              {activeCategory.subcategories.map((sub, idx) => (
+            {activeCategory.subcategories.length === 0 ? (
+              <div
+                style={{
+                  padding: "1.5rem",
+                  borderRadius: "8px",
+                  border: "1px dashed #cbd5e1",
+                  background: "#f8fafc",
+                  color: "#475569",
+                  fontSize: "0.88rem",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "1rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                <span>Browse all verified listings under {activeCategory.name} in {selectedCity}.</span>
+                <button
+                  type="button"
+                  onClick={handleExploreAllClick}
+                  className="btn-primary"
+                  style={{ padding: "0.5rem 1rem", fontSize: "0.82rem" }}
+                >
+                  View {activeCategory.shortName} Listings →
+                </button>
+              </div>
+            ) : (
+              <div className="megamenu-subcategories">
+                {activeCategory.subcategories.map((sub, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleSubcategoryClick(sub)}
@@ -535,7 +631,8 @@ export default function CategoriesMegaMenu({
                   </div>
                 </button>
               ))}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

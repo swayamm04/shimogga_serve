@@ -4,7 +4,15 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { businessAPI } from "@/lib/api";
+import { useCity } from "@/context/CityContext";
+import { businessAPI, categoryAPI, uploadAPI } from "@/lib/api";
+import NoticeDialog, { NoticeDialogState } from "@/components/NoticeDialog";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
+import BusinessProfileFields, {
+  BusinessProfileData,
+  createEmptyBusinessProfileData,
+  profileDataFromBusiness,
+} from "@/components/BusinessProfileFields";
 import {
   Eye,
   Phone,
@@ -14,61 +22,98 @@ import {
   Clock,
   ShieldCheck,
   TrendingUp,
-  RefreshCw,
   Edit,
   Save,
   CheckCircle2,
   AlertTriangle,
   ExternalLink,
+  Upload,
+  Image as ImageIcon,
+  X,
 } from "lucide-react";
 
 export default function BusinessOwnerDashboardPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
+  const { cities } = useCity();
 
   const [businessData, setBusinessData] = useState<any | null>(null);
+  const [categoriesList, setCategoriesList] = useState<any[]>([]);
   const [metrics, setMetrics] = useState<any | null>(null);
+  const [noticeDialog, setNoticeDialog] = useState<NoticeDialogState | null>(null);
   const [subscription, setSubscription] = useState<any | null>(null);
-  const [leads, setLeads] = useState<any[]>([]);
-  const [recentActivity, setRecentActivity] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Tab: 'analytics' | 'leads' | 'edit-profile'
-  const [activeTab, setActiveTab] = useState<"analytics" | "leads" | "edit-profile">("analytics");
-
-  // Renewal Modal
-  const [showRenewModal, setShowRenewModal] = useState(false);
-  const [renewalDuration, setRenewalDuration] = useState<"1 year" | "6 months" | "1 month">("1 year");
-  const [renewing, setRenewing] = useState(false);
-
-  // Profile Edit form fields
-  const [editTagline, setEditTagline] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editPhone, setEditPhone] = useState("");
-  const [editWhatsapp, setEditWhatsapp] = useState("");
-  const [editAddress, setEditAddress] = useState("");
-  const [editWebsite, setEditWebsite] = useState("");
+  // Full Profile & Media Edit State
+  const [editBizProfile, setEditBizProfile] = useState<BusinessProfileData>(() =>
+    createEmptyBusinessProfileData()
+  );
+  const [editCoverImage, setEditCoverImage] = useState("");
+  const [editLogo, setEditLogo] = useState("");
+  const [editGallery, setEditGallery] = useState<string[]>([]);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+
+  const resetProfileFormFromBusiness = (biz: any, cats = categoriesList) => {
+    if (!biz) return;
+    setEditBizProfile(profileDataFromBusiness(biz, cats));
+    setEditCoverImage(biz.media?.coverImage || "");
+    setEditLogo(biz.media?.logo || "");
+    setEditGallery(Array.isArray(biz.media?.gallery) ? [...biz.media.gallery] : []);
+  };
+
+  const handleStartEditProfile = () => {
+    resetProfileFormFromBusiness(businessData);
+    setProfileSaved(false);
+    setIsEditingProfile(true);
+  };
+
+  const handleCancelEditProfile = () => {
+    resetProfileFormFromBusiness(businessData);
+    setProfileSaved(false);
+    setIsEditingProfile(false);
+  };
+
+  const confirmRemove = (title: string, message: string, applyRemove: () => void) => {
+    setNoticeDialog({
+      mode: "confirm",
+      tone: "danger",
+      title,
+      message,
+      confirmLabel: "Remove",
+      onConfirm: () => {
+        applyRemove();
+        setNoticeDialog(null);
+      },
+    });
+  };
 
   const loadDashboard = async () => {
     setLoading(true);
     try {
-      const res = await businessAPI.getMyDashboard();
-      if (res.success && res.business) {
-        setBusinessData(res.business);
-        setMetrics(res.metrics || res.business.metrics);
-        setSubscription(res.subscriptionSummary || res.business.subscription);
-        setLeads(res.leads || []);
-        setRecentActivity(res.recentActivity || []);
+      const [dashRes, catRes] = await Promise.all([
+        businessAPI.getMyDashboard(),
+        categoryAPI.getAll().catch(() => ({ success: false, data: [] })),
+      ]);
 
-        // Pre-fill profile edit fields
-        setEditTagline(res.business.tagline || "");
-        setEditDescription(res.business.description || "");
-        setEditPhone(res.business.contact?.phone || "");
-        setEditWhatsapp(res.business.contact?.whatsapp || "");
-        setEditAddress(res.business.location?.address || "");
-        setEditWebsite(res.business.contact?.website || "");
+      const cats = Array.isArray(catRes?.data)
+        ? [...catRes.data].sort((a: any, b: any) =>
+            String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
+          )
+        : [];
+      setCategoriesList(cats);
+
+      if (dashRes.success && dashRes.business) {
+        setBusinessData(dashRes.business);
+        setMetrics(dashRes.metrics || dashRes.business.metrics);
+        setSubscription(dashRes.subscriptionSummary || dashRes.business.subscription);
+
+        setEditBizProfile(profileDataFromBusiness(dashRes.business, cats));
+        setEditCoverImage(dashRes.business.media?.coverImage || "");
+        setEditLogo(dashRes.business.media?.logo || "");
+        setEditGallery(Array.isArray(dashRes.business.media?.gallery) ? [...dashRes.business.media.gallery] : []);
       }
     } catch (err: any) {
       console.error("Error loading business dashboard:", err);
@@ -79,7 +124,7 @@ export default function BusinessOwnerDashboardPage() {
 
   useEffect(() => {
     if (!authLoading && (!user || (user.role !== "business" && user.role !== "admin"))) {
-      router.push("/auth/login?redirect=/dashboard");
+      router.replace("/auth/login?redirect=/dashboard");
       return;
     }
 
@@ -88,19 +133,59 @@ export default function BusinessOwnerDashboardPage() {
     }
   }, [user, authLoading, router]);
 
-  const handleRenew = async () => {
-    setRenewing(true);
+
+  const handleMerchantSingleUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (url: string) => void,
+    folder: string
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      setNoticeDialog({
+        mode: "notice",
+        tone: "warning",
+        title: "File Too Large",
+        message: "Please select an image smaller than 25MB (it will be scaled down to 1MB).",
+      });
+      return;
+    }
+    setUploadingMedia(true);
     try {
-      const res = await businessAPI.renewSubscription(renewalDuration);
-      if (res.success) {
-        alert(res.message);
-        setShowRenewModal(false);
-        await loadDashboard();
-      }
+      const res = await uploadAPI.uploadSingle(file, folder);
+      if (res.url) setter(res.url);
     } catch (err: any) {
-      alert(err.message || "Failed to renew subscription");
+      setNoticeDialog({
+        mode: "notice",
+        tone: "danger",
+        title: "Upload Failed",
+        message: err.message || "Failed to upload image.",
+      });
     } finally {
-      setRenewing(false);
+      setUploadingMedia(false);
+    }
+  };
+
+  const handleMerchantGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const valid = Array.from(files).filter((f) => f.size <= 25 * 1024 * 1024);
+    e.target.value = "";
+    if (valid.length === 0) return;
+    setUploadingMedia(true);
+    try {
+      const res = await uploadAPI.uploadMultiple(valid, "businesses/gallery");
+      if (res.urls?.length) setEditGallery((prev) => [...prev, ...res.urls]);
+    } catch (err: any) {
+      setNoticeDialog({
+        mode: "notice",
+        tone: "danger",
+        title: "Upload Failed",
+        message: err.message || "Failed to upload gallery photos.",
+      });
+    } finally {
+      setUploadingMedia(false);
     }
   };
 
@@ -111,24 +196,55 @@ export default function BusinessOwnerDashboardPage() {
 
     try {
       const res = await businessAPI.updateMyProfile({
-        tagline: editTagline,
-        description: editDescription,
+        name: editBizProfile.name.trim(),
+        tagline: editBizProfile.tagline.trim(),
+        description: editBizProfile.description.trim(),
         contact: {
-          phone: editPhone,
-          whatsapp: editWhatsapp,
-          website: editWebsite,
+          phone: editBizProfile.phone.trim(),
+          alternatePhone: editBizProfile.alternatePhone.trim(),
+          whatsapp: editBizProfile.whatsapp.trim() || editBizProfile.phone.trim(),
+          email: editBizProfile.email.trim(),
+          website: editBizProfile.website.trim(),
         },
         location: {
-          address: editAddress,
+          city: editBizProfile.city,
+          area: editBizProfile.area.trim(),
+          pincode: editBizProfile.pincode.trim(),
+          address: editBizProfile.address.trim() || `${editBizProfile.area}, ${editBizProfile.city}`,
+          googleMapUrl: editBizProfile.googleMapUrl.trim(),
+        },
+        services: editBizProfile.services,
+        amenities: editBizProfile.amenities,
+        tags: editBizProfile.tags,
+        workingHours: editBizProfile.workingHours.filter((h) => h.day.trim()),
+        media: {
+          coverImage: editCoverImage.trim(),
+          logo: editLogo.trim(),
+          gallery: editGallery.filter(Boolean),
         },
       });
 
       if (res.success) {
         setProfileSaved(true);
         setBusinessData(res.business);
+        resetProfileFormFromBusiness(res.business);
+        setIsEditingProfile(false);
+        setNoticeDialog({
+          mode: "notice",
+          tone: "success",
+          variant: "success-check",
+          title: "Profile Details Saved!",
+          message: "Your business profile, contact details, and storefront media have been updated successfully.",
+          confirmLabel: "Done",
+        });
       }
     } catch (err: any) {
-      alert(err.message || "Failed to update profile");
+      setNoticeDialog({
+        mode: "notice",
+        tone: "danger",
+        title: "Update Failed",
+        message: err.message || "Failed to update profile",
+      });
     } finally {
       setSavingProfile(false);
     }
@@ -174,7 +290,7 @@ export default function BusinessOwnerDashboardPage() {
                   rel="noopener noreferrer"
                   style={{ background: "#059669", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "6px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
                 >
-                  <MessageCircle size={16} /> Request Business Listing via WhatsApp
+                  <WhatsAppIcon size={16} /> Request Business Listing via WhatsApp
                 </a>
                 <Link
                   href="/profile"
@@ -273,14 +389,6 @@ export default function BusinessOwnerDashboardPage() {
             >
               <ExternalLink size={14} /> View Live Listing
             </Link>
-
-            <button
-              onClick={() => setShowRenewModal(true)}
-              className="btn-primary"
-              style={{ fontSize: "0.85rem" }}
-            >
-              Renew / Upgrade Plan
-            </button>
           </div>
         </div>
 
@@ -322,22 +430,6 @@ export default function BusinessOwnerDashboardPage() {
               </div>
             </div>
           </div>
-
-          <button
-            onClick={() => setShowRenewModal(true)}
-            style={{
-              background: isExpired ? "#b91c1c" : isExpiringSoon ? "#b45309" : "#059669",
-              color: "#fff",
-              border: "none",
-              padding: "0.45rem 1rem",
-              borderRadius: "6px",
-              fontWeight: 700,
-              fontSize: "0.82rem",
-              cursor: "pointer",
-            }}
-          >
-            {isExpired ? "Re-Activate Listing Now" : "Extend Subscription"}
-          </button>
         </div>
 
         {/* ── CUSTOMER VISITOR ANALYTICS CARDS (AS EXPLICITLY REQUESTED) ── */}
@@ -424,305 +516,575 @@ export default function BusinessOwnerDashboardPage() {
           </div>
         </div>
 
-        {/* ── TABS: RECENT LEADS & EDIT PROFILE ── */}
-        <div style={{ display: "flex", borderBottom: "1px solid #e2e8f0", marginBottom: "2rem", gap: "1.5rem" }}>
-          <button
-            onClick={() => setActiveTab("analytics")}
-            style={{
-              background: "none",
-              border: "none",
-              padding: "0.8rem 0",
-              fontSize: "1rem",
-              fontWeight: 700,
-              color: activeTab === "analytics" ? "#FF6B00" : "#64748b",
-              borderBottom: activeTab === "analytics" ? "3px solid #FF6B00" : "3px solid transparent",
-              cursor: "pointer",
-            }}
-          >
-            Customer Inquiries &amp; Leads ({leads.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("edit-profile")}
-            style={{
-              background: "none",
-              border: "none",
-              padding: "0.8rem 0",
-              fontSize: "1rem",
-              fontWeight: 700,
-              color: activeTab === "edit-profile" ? "#FF6B00" : "#64748b",
-              borderBottom: activeTab === "edit-profile" ? "3px solid #FF6B00" : "3px solid transparent",
-              cursor: "pointer",
-            }}
-          >
-            Edit Business Profile &amp; Contact
-          </button>
-        </div>
-
-        {/* ── INQUIRIES / LEADS TAB ── */}
-        {activeTab === "analytics" && (
-          <div style={{ background: "#fff", borderRadius: "16px", border: "1px solid #e2e8f0", padding: "1.8rem" }}>
-            <h2 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#0f172a", marginBottom: "1rem" }}>
-              Direct Customer Leads
-            </h2>
-
-            {leads.length === 0 ? (
-              <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
-                <div style={{ width: "42px", height: "42px", borderRadius: "8px", background: "#f1f5f9", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#64748b", marginBottom: "0.5rem" }}>
-                  <MessageCircle size={22} />
-                </div>
-                <div style={{ fontWeight: 600 }}>No inquiries received yet</div>
-                <p style={{ fontSize: "0.85rem", marginTop: "0.3rem" }}>
-                  When visitors submit inquiries from your public profile, they will appear here with customer names and phone numbers.
+        {/* ── BUSINESS PROFILE & CONTACT (REFER-ONLY BY DEFAULT + EDIT BUTTON) ── */}
+        <div style={{ background: "#fff", borderRadius: "16px", border: "1px solid #e2e8f0", padding: "2rem" }}>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+                gap: "1rem",
+                marginBottom: "1.5rem",
+                paddingBottom: "1rem",
+                borderBottom: "1px solid #e2e8f0",
+              }}
+            >
+              <div>
+                <h2 style={{ fontSize: "1.25rem", fontWeight: 800, color: "#0f172a", margin: "0 0 0.3rem" }}>
+                  {isEditingProfile ? "Update Business Profile, Contact & Media" : "Business Profile, Contact & Media"}
+                </h2>
+                <p style={{ fontSize: "0.84rem", color: "#64748b", margin: 0 }}>
+                  {isEditingProfile
+                    ? "Edit your storefront description, services, working hours, address, map directions, and photos shown to viewers."
+                    : "View your live storefront details, contact information, working hours, address, and media."}
                 </p>
               </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                {leads.map((lead) => (
-                  <div
-                    key={lead._id}
-                    style={{
-                      background: "#f8fafc",
-                      borderRadius: "12px",
-                      padding: "1.2rem",
-                      border: "1px solid #e2e8f0",
-                      display: "flex",
-                      flexWrap: "wrap",
-                      justifyContent: "space-between",
-                      gap: "1rem",
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                        <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "1rem" }}>
-                          {lead.customerName}
-                        </span>
-                        {lead.serviceNeeded && (
-                          <span style={{ background: "#eef2ff", color: "#4f46e5", fontSize: "0.75rem", padding: "0.15rem 0.5rem", borderRadius: "4px", fontWeight: 600 }}>
-                            {lead.serviceNeeded}
-                          </span>
+
+              {!isEditingProfile ? (
+                <button
+                  type="button"
+                  onClick={handleStartEditProfile}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.4rem",
+                    background: "#044324",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "8px",
+                    padding: "0.58rem 1.15rem",
+                    fontWeight: 700,
+                    fontSize: "0.86rem",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    boxShadow: "0 2px 6px rgba(4, 67, 36, 0.2)",
+                  }}
+                >
+                  <Edit size={15} /> Edit
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCancelEditProfile}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.35rem",
+                    background: "#f1f5f9",
+                    color: "#334155",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "8px",
+                    padding: "0.55rem 1.05rem",
+                    fontWeight: 700,
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <X size={15} /> Cancel Edit
+                </button>
+              )}
+            </div>
+
+            {!isEditingProfile ? (
+              (() => {
+                const viewData = profileDataFromBusiness(businessData, categoriesList);
+                const catName =
+                  businessData.categoryName ||
+                  categoriesList.find((c) => c._id === viewData.category || c.slug === viewData.category)?.name ||
+                  "—";
+                const viewCover = businessData.media?.coverImage || "";
+                const viewLogo = businessData.media?.logo || "";
+                const viewGallery: string[] = Array.isArray(businessData.media?.gallery)
+                  ? businessData.media.gallery.filter(Boolean)
+                  : [];
+
+                const fieldBoxStyle: React.CSSProperties = {
+                  background: "#f8faf8",
+                  border: "1px solid #e2ece5",
+                  borderRadius: "8px",
+                  padding: "0.65rem 0.85rem",
+                };
+                const fieldLabelStyle: React.CSSProperties = {
+                  fontSize: "0.73rem",
+                  fontWeight: 700,
+                  color: "#64748b",
+                  marginBottom: "0.22rem",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.03em",
+                };
+                const fieldValueStyle: React.CSSProperties = {
+                  fontSize: "0.88rem",
+                  fontWeight: 600,
+                  color: "#0f172a",
+                  lineHeight: 1.5,
+                  wordBreak: "break-word",
+                };
+
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "1rem", maxWidth: "880px" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem" }}>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Business / Clinic / Shop Name</div>
+                        <div style={fieldValueStyle}>{viewData.name || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Service Category</div>
+                        <div style={fieldValueStyle}>{catName}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Subcategory</div>
+                        <div style={fieldValueStyle}>{viewData.subcategory || "—"}</div>
+                      </div>
+                    </div>
+
+                    <div style={fieldBoxStyle}>
+                      <div style={fieldLabelStyle}>Short Tagline</div>
+                      <div style={fieldValueStyle}>{viewData.tagline || "—"}</div>
+                    </div>
+
+                    <div style={fieldBoxStyle}>
+                      <div style={fieldLabelStyle}>About Business / Full Description</div>
+                      <div style={{ ...fieldValueStyle, fontWeight: 500, whiteSpace: "pre-line" }}>
+                        {viewData.description || "—"}
+                      </div>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.75rem" }}>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Official Phone</div>
+                        <div style={fieldValueStyle}>{viewData.phone || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>WhatsApp Number</div>
+                        <div style={fieldValueStyle}>{viewData.whatsapp || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Alternate Phone</div>
+                        <div style={fieldValueStyle}>{viewData.alternatePhone || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Business Email</div>
+                        <div style={fieldValueStyle}>{viewData.email || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Website URL</div>
+                        <div style={fieldValueStyle}>{viewData.website || "—"}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.75rem" }}>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>City</div>
+                        <div style={fieldValueStyle}>{viewData.city || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Locality / Area</div>
+                        <div style={fieldValueStyle}>{viewData.area || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>PIN Code</div>
+                        <div style={fieldValueStyle}>{viewData.pincode || "—"}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "0.75rem" }}>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Full Street Address</div>
+                        <div style={fieldValueStyle}>{viewData.address || "—"}</div>
+                      </div>
+                      <div style={fieldBoxStyle}>
+                        <div style={fieldLabelStyle}>Google Maps Directions URL</div>
+                        <div style={fieldValueStyle}>
+                          {viewData.googleMapUrl ? (
+                            <a
+                              href={viewData.googleMapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: "#047857", textDecoration: "underline" }}
+                            >
+                              {viewData.googleMapUrl}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.75rem" }}>
+                      {[
+                        { title: "Services Offered", items: viewData.services },
+                        { title: "Amenities / Facilities", items: viewData.amenities },
+                        { title: "Search Tags & Keywords", items: viewData.tags },
+                      ].map((group) => (
+                        <div key={group.title} style={fieldBoxStyle}>
+                          <div style={fieldLabelStyle}>{group.title}</div>
+                          {group.items.length > 0 ? (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.35rem" }}>
+                              {group.items.map((item, idx) => (
+                                <span
+                                  key={`${item}-${idx}`}
+                                  style={{
+                                    background: "#ecfdf5",
+                                    color: "#044324",
+                                    border: "1px solid #a7f3d0",
+                                    borderRadius: "999px",
+                                    padding: "0.18rem 0.55rem",
+                                    fontSize: "0.74rem",
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <div style={{ ...fieldValueStyle, color: "#94a3b8", fontWeight: 500 }}>None added</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={fieldBoxStyle}>
+                      <div style={fieldLabelStyle}>Working Hours</div>
+                      {viewData.workingHours.length > 0 ? (
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.45rem", marginTop: "0.35rem" }}>
+                          {viewData.workingHours.map((wh, idx) => (
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                background: "#ffffff",
+                                border: "1px solid #e2e8f0",
+                                borderRadius: "6px",
+                                padding: "0.4rem 0.65rem",
+                                fontSize: "0.8rem",
+                              }}
+                            >
+                              <span style={{ fontWeight: 700, color: "#334155" }}>{wh.day}</span>
+                              <span style={{ fontWeight: 600, color: wh.isClosed ? "#b91c1c" : "#047857" }}>
+                                {wh.isClosed ? "Closed" : `${wh.openTime} - ${wh.closeTime}`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ ...fieldValueStyle, color: "#94a3b8", fontWeight: 500 }}>—</div>
+                      )}
+                    </div>
+
+                    <div style={fieldBoxStyle}>
+                      <div style={{ ...fieldLabelStyle, marginBottom: "0.6rem" }}>Photos &amp; Storefront Media</div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                        {viewCover && (
+                          <div>
+                            <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>Cover Banner</div>
+                            <img
+                              src={viewCover}
+                              alt="Cover"
+                              style={{ width: "100%", maxWidth: "460px", height: "130px", objectFit: "cover", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                            />
+                          </div>
+                        )}
+                        {viewLogo && (
+                          <div>
+                            <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>Business Logo</div>
+                            <img
+                              src={viewLogo}
+                              alt="Logo"
+                              style={{ width: "64px", height: "64px", objectFit: "cover", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                            />
+                          </div>
+                        )}
+                        {viewGallery.length > 0 && (
+                          <div>
+                            <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "#475569", marginBottom: "0.3rem" }}>
+                              Gallery ({viewGallery.length})
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: "0.5rem" }}>
+                              {viewGallery.map((url, idx) => (
+                                <img
+                                  key={idx}
+                                  src={url}
+                                  alt={`Gallery ${idx + 1}`}
+                                  style={{ width: "100%", height: "70px", objectFit: "cover", borderRadius: "6px", border: "1px solid #cbd5e1" }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {!viewCover && !viewLogo && viewGallery.length === 0 && (
+                          <div style={{ fontSize: "0.84rem", color: "#94a3b8" }}>No photos uploaded yet.</div>
                         )}
                       </div>
-                      <p style={{ color: "#475569", fontSize: "0.9rem", margin: "0.5rem 0" }}>
-                        &quot;{lead.message}&quot;
-                      </p>
-                      <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>
-                        Received: {new Date(lead.createdAt).toLocaleString()}
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
-                      <a
-                        href={`tel:${lead.customerPhone}`}
-                        style={{
-                          background: "#0f172a",
-                          color: "#fff",
-                          padding: "0.5rem 0.9rem",
-                          borderRadius: "6px",
-                          fontWeight: 700,
-                          fontSize: "0.82rem",
-                          textDecoration: "none",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.3rem",
-                        }}
-                      >
-                        <Phone size={13} /> {lead.customerPhone}
-                      </a>
-                      <a
-                        href={`https://wa.me/${lead.customerPhone.replace(/\D/g, "")}?text=Hi%20${encodeURIComponent(lead.customerName)}%2C%20thank%20you%20for%20contacting%20${encodeURIComponent(businessData.name)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          background: "#25D366",
-                          color: "#fff",
-                          padding: "0.5rem 0.9rem",
-                          borderRadius: "6px",
-                          fontWeight: 700,
-                          fontSize: "0.82rem",
-                          textDecoration: "none",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.3rem",
-                        }}
-                      >
-                        <MessageCircle size={13} /> WhatsApp
-                      </a>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── EDIT PROFILE TAB ── */}
-        {activeTab === "edit-profile" && (
-          <div style={{ background: "#fff", borderRadius: "16px", border: "1px solid #e2e8f0", padding: "2rem" }}>
-            <h2 style={{ fontSize: "1.25rem", fontWeight: 800, color: "#0f172a", marginBottom: "1.5rem" }}>
-              Update Listing Details
-            </h2>
-
-            {profileSaved && (
-              <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", padding: "0.8rem", borderRadius: "8px", marginBottom: "1.5rem", fontSize: "0.88rem" }}>
-                ✓ Business details updated successfully!
-              </div>
-            )}
-
-            <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "1.2rem", maxWidth: "700px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                  Tagline
-                </label>
-                <input
-                  type="text"
-                  value={editTagline}
-                  onChange={(e) => setEditTagline(e.target.value)}
-                  style={{ width: "100%", padding: "0.7rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                );
+              })()
+            ) : (
+              <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "1.25rem", maxWidth: "820px" }}>
+                <BusinessProfileFields
+                  value={editBizProfile}
+                  onChange={setEditBizProfile}
+                  onRequestRemove={confirmRemove}
+                  categories={categoriesList}
+                  cities={cities}
+                  readOnlyCategory
                 />
-              </div>
 
-              <div>
-                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                  About &amp; Description
-                </label>
-                <textarea
-                  rows={4}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  style={{ width: "100%", padding: "0.7rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
+                {/* Media & Images Section */}
+                <div
+                  style={{
+                    background: "#f8faf8",
+                    border: "1px solid #e2ece5",
+                    borderRadius: "10px",
+                    padding: "1.1rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "1rem",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: "0.88rem", fontWeight: 800, color: "#0f172a", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                      <ImageIcon size={16} color="#044324" /> Photos &amp; Storefront Media
+                    </span>
+                    {uploadingMedia && (
+                      <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#047857" }}>
+                        Scaling to &le;1MB &amp; uploading...
+                      </span>
+                    )}
+                  </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={editPhone}
-                    onChange={(e) => setEditPhone(e.target.value)}
-                    style={{ width: "100%", padding: "0.7rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  />
+                  {/* Cover Banner */}
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
+                      <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>Storefront Cover Banner</label>
+                      <label
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.42rem 0.85rem",
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#044324",
+                        }}
+                      >
+                        <Upload size={14} /> {editCoverImage ? "Change Banner" : "Browse Banner"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: "none" }}
+                          onChange={(e) => handleMerchantSingleUpload(e, setEditCoverImage, "businesses/covers")}
+                        />
+                      </label>
+                    </div>
+                    {editCoverImage && (
+                      <div style={{ position: "relative", width: "100%", height: "130px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                        <img src={editCoverImage} alt="Cover" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            confirmRemove("Remove Cover Banner?", "Remove storefront cover banner?", () => setEditCoverImage(""))
+                          }
+                          style={{
+                            position: "absolute",
+                            top: "6px",
+                            right: "6px",
+                            background: "rgba(0,0,0,0.65)",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: "50%",
+                            width: "22px",
+                            height: "22px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Business Logo */}
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
+                      <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>Business Logo / Icon</label>
+                      <label
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.42rem 0.85rem",
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#044324",
+                        }}
+                      >
+                        <Upload size={14} /> {editLogo ? "Change Logo" : "Browse Logo"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: "none" }}
+                          onChange={(e) => handleMerchantSingleUpload(e, setEditLogo, "businesses/logos")}
+                        />
+                      </label>
+                    </div>
+                    {editLogo && (
+                      <div style={{ position: "relative", width: "64px", height: "64px", borderRadius: "8px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                        <img src={editLogo} alt="Logo" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        <button
+                          type="button"
+                          onClick={() => confirmRemove("Remove Logo?", "Remove business logo?", () => setEditLogo(""))}
+                          style={{
+                            position: "absolute",
+                            top: "2px",
+                            right: "2px",
+                            background: "rgba(0,0,0,0.65)",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: "50%",
+                            width: "18px",
+                            height: "18px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <X size={11} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Gallery Photos */}
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
+                      <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
+                        Photo Gallery ({editGallery.length} photo{editGallery.length === 1 ? "" : "s"})
+                      </label>
+                      <label
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.42rem 0.85rem",
+                          background: "#ffffff",
+                          border: "1px solid #cbd5e1",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "#044324",
+                        }}
+                      >
+                        <Upload size={14} /> Browse Photos
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          style={{ display: "none" }}
+                          onChange={handleMerchantGalleryUpload}
+                        />
+                      </label>
+                    </div>
+                    {editGallery.length > 0 && (
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))", gap: "0.5rem" }}>
+                        {editGallery.map((url, idx) => (
+                          <div key={idx} style={{ position: "relative", height: "66px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
+                            <img src={url} alt={`Gallery ${idx + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                confirmRemove("Remove Photo?", "Remove this photo from your gallery?", () =>
+                                  setEditGallery(editGallery.filter((_, i) => i !== idx))
+                                )
+                              }
+                              style={{
+                                position: "absolute",
+                                top: "2px",
+                                right: "2px",
+                                background: "rgba(0,0,0,0.65)",
+                                color: "#fff",
+                                border: "none",
+                                borderRadius: "50%",
+                                width: "18px",
+                                height: "18px",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div>
-                  <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                    WhatsApp Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={editWhatsapp}
-                    onChange={(e) => setEditWhatsapp(e.target.value)}
-                    style={{ width: "100%", padding: "0.7rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  />
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <button
+                    type="submit"
+                    disabled={savingProfile || uploadingMedia}
+                    style={{
+                      background: "#044324",
+                      color: "#fff",
+                      border: "none",
+                      borderRadius: "8px",
+                      padding: "0.85rem 1.5rem",
+                      fontWeight: 700,
+                      fontSize: "0.95rem",
+                      cursor: savingProfile || uploadingMedia ? "not-allowed" : "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.45rem",
+                    }}
+                  >
+                    <Save size={16} />
+                    {savingProfile ? "Saving Changes..." : "Save Profile Details"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCancelEditProfile}
+                    disabled={savingProfile}
+                    style={{
+                      background: "#f1f5f9",
+                      color: "#334155",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "8px",
+                      padding: "0.85rem 1.25rem",
+                      fontWeight: 700,
+                      fontSize: "0.9rem",
+                      cursor: savingProfile ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    Cancel
+                  </button>
                 </div>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                  Street Address
-                </label>
-                <input
-                  type="text"
-                  value={editAddress}
-                  onChange={(e) => setEditAddress(e.target.value)}
-                  style={{ width: "100%", padding: "0.7rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                  Website URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={editWebsite}
-                  onChange={(e) => setEditWebsite(e.target.value)}
-                  style={{ width: "100%", padding: "0.7rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={savingProfile}
-                style={{
-                  background: "#FF6B00",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "8px",
-                  padding: "0.85rem 1.5rem",
-                  fontWeight: 700,
-                  fontSize: "0.95rem",
-                  cursor: "pointer",
-                  alignSelf: "flex-start",
-                }}
-              >
-                {savingProfile ? "Saving Changes..." : "Save Profile Details"}
-              </button>
-            </form>
+              </form>
+            )}
           </div>
-        )}
-
-        {/* ── RENEW SUBSCRIPTION MODAL ── */}
-        {showRenewModal && (
-          <div
-            style={{
-              position: "fixed",
-              inset: 0,
-              background: "rgba(0,0,0,0.5)",
-              zIndex: 100,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "1rem",
-            }}
-          >
-            <div style={{ background: "#fff", borderRadius: "18px", padding: "2.2rem", maxWidth: "480px", width: "100%" }}>
-              <h3 style={{ fontSize: "1.3rem", fontWeight: 800, color: "#0f172a", marginBottom: "0.5rem" }}>
-                Renew / Extend Subscription
-              </h3>
-              <p style={{ fontSize: "0.88rem", color: "#64748b", marginBottom: "1.5rem" }}>
-                Keep your top SEO ranking, customer visit analytics, and verified partner badge active.
-              </p>
-
-              <div style={{ marginBottom: "1.5rem" }}>
-                <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "#334155", marginBottom: "0.4rem" }}>
-                  Select Extension Duration:
-                </label>
-                <select
-                  value={renewalDuration}
-                  onChange={(e) => setRenewalDuration(e.target.value as any)}
-                  style={{ width: "100%", padding: "0.8rem", borderRadius: "8px", border: "2px solid #FF6B00", fontWeight: 700, fontSize: "0.95rem", background: "#fff7ed", color: "#9a3412" }}
-                >
-                  <option value="1 year">1 Year (₹8,999) — Top Priority (Recommended)</option>
-                  <option value="6 months">6 Months (₹4,999) — Growth Plan</option>
-                  <option value="1 month">1 Month (₹999) — Standard Listing</option>
-                </select>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.8rem" }}>
-                <button
-                  type="button"
-                  onClick={() => setShowRenewModal(false)}
-                  style={{ background: "#f1f5f9", border: "none", padding: "0.7rem 1.2rem", borderRadius: "8px", fontWeight: 600, cursor: "pointer" }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={renewing}
-                  onClick={handleRenew}
-                  style={{ background: "#FF6B00", color: "#fff", border: "none", padding: "0.7rem 1.4rem", borderRadius: "8px", fontWeight: 800, cursor: "pointer" }}
-                >
-                  {renewing ? "Processing..." : "Confirm & Renew"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
+      <NoticeDialog dialog={noticeDialog} onClose={() => setNoticeDialog(null)} />
     </div>
   );
 }

@@ -3,8 +3,9 @@ import Link from "next/link";
 import { Briefcase, MapPin, CheckCircle2, Mail } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Careers | Shivamogga Services",
-  description: "Work with Shivamogga Services. Opportunities in local merchant operations, field verification, and regional digital growth.",
+  title: "Careers",
+  description:
+    "Work with Vishwaas. Opportunities in local merchant operations, field verification, and regional digital growth across Karnataka.",
 };
 
 const openRoles = [
@@ -34,16 +35,16 @@ const openRoles = [
 export default function CareersPage() {
   return (
     <div style={{ background: "#f8fafc", minHeight: "100vh", paddingBottom: "5rem" }}>
-      <section style={{ background: "#0f2942", color: "#ffffff", padding: "4rem 0", borderBottom: "1px solid #1e3a5f" }}>
+      <section style={{ background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)", color: "#ffffff", padding: "4rem 0", borderBottom: "1px solid rgba(132, 204, 22, 0.2)" }}>
         <div className="container" style={{ maxWidth: "860px", textAlign: "center" }}>
-          <span style={{ fontSize: "0.8rem", color: "#fdba74", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <span style={{ fontSize: "0.8rem", color: "#84cc16", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             JOIN OUR TEAM
           </span>
-          <h1 style={{ fontSize: "2.3rem", fontWeight: 800, marginTop: "0.5rem", color: "#ffffff" }}>
-            Work with Shivamogga Services
+          <h1 style={{ fontSize: "clamp(1.75rem, 3.5vw, 2.3rem)", fontWeight: 800, marginTop: "0.5rem", color: "#ffffff" }}>
+            Work with Vishwaas
           </h1>
-          <p style={{ color: "#cbd5e1", fontSize: "1.05rem", lineHeight: 1.6, marginTop: "0.85rem" }}>
-            Help build the leading local digital infrastructure and verified merchant network for Shivamogga district.
+          <p style={{ color: "#d7e6dc", fontSize: "1.02rem", lineHeight: 1.6, marginTop: "0.85rem" }}>
+            Help build Karnataka&apos;s trusted local digital infrastructure and verified merchant network.
           </p>
         </div>
       </section>
