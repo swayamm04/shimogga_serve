@@ -2883,31 +2883,6 @@ export default function AdminPage() {
                   >
                     <MapPin size={15} /> Manage Cities ({cities.length})
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setImportFileName("");
-                      setImportPreviewList([]);
-                      setImportMode("skip");
-                      setShowImportModal(true);
-                    }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.4rem",
-                      padding: "0.55rem 0.95rem",
-                      background: "#ffffff",
-                      color: "#0f172a",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "6px",
-                      fontWeight: 700,
-                      fontSize: "0.85rem",
-                      cursor: "pointer",
-                      boxShadow: "0 1px 2px rgba(15, 23, 42, 0.06)",
-                    }}
-                  >
-                    <Upload size={15} /> Import
-                  </button>
                   <Link
                     href="/admin/businesses/new"
                     style={{
@@ -4841,30 +4816,56 @@ export default function AdminPage() {
                         <code style={{ fontSize: "0.72rem", background: "#e2ece5", padding: "0.1rem 0.35rem", borderRadius: "4px" }}>
                           backend/backups/vishwaas-businesses-backup.json
                         </code>
-                        . Download a manual copy anytime and restore it via <strong>Manage Businesses &rarr; Import</strong>.
+                        . Download a manual backup copy anytime or import a saved backup file directly below.
                       </p>
-                      <button
-                        type="button"
-                        disabled={downloadingBackup}
-                        onClick={handleDownloadBusinessBackup}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "0.45rem",
-                          padding: "0.55rem 1rem",
-                          background: "#044324",
-                          color: "#ffffff",
-                          border: "none",
-                          borderRadius: "6px",
-                          fontWeight: 700,
-                          fontSize: "0.82rem",
-                          cursor: downloadingBackup ? "not-allowed" : "pointer",
-                          opacity: downloadingBackup ? 0.75 : 1,
-                        }}
-                      >
-                        <Download size={15} />
-                        {downloadingBackup ? "Generating Backup..." : "Download Business Backup (.json)"}
-                      </button>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          disabled={downloadingBackup}
+                          onClick={handleDownloadBusinessBackup}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.45rem",
+                            padding: "0.55rem 1rem",
+                            background: "#044324",
+                            color: "#ffffff",
+                            border: "none",
+                            borderRadius: "6px",
+                            fontWeight: 700,
+                            fontSize: "0.82rem",
+                            cursor: downloadingBackup ? "not-allowed" : "pointer",
+                            opacity: downloadingBackup ? 0.75 : 1,
+                          }}
+                        >
+                          <Download size={15} />
+                          {downloadingBackup ? "Generating Backup..." : "Download Business Backup (.json)"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setImportFileName("");
+                            setImportPreviewList([]);
+                            setImportMode("skip");
+                            setShowImportModal(true);
+                          }}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.45rem",
+                            padding: "0.55rem 1rem",
+                            background: "#ffffff",
+                            color: "#044324",
+                            border: "1px solid #044324",
+                            borderRadius: "6px",
+                            fontWeight: 700,
+                            fontSize: "0.82rem",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Upload size={15} /> Import Businesses (.json)
+                        </button>
+                      </div>
                     </div>
 
                     <div
