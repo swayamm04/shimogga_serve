@@ -68,9 +68,9 @@ export const metadata: Metadata = {
     siteName: "Vishwaas",
     images: [
       {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
+        url: "/icon.png",
+        width: 512,
+        height: 512,
         alt: "Vishwaas — Verified Local Services & Business Directory",
       },
     ],
@@ -80,7 +80,7 @@ export const metadata: Metadata = {
     title: "Vishwaas — Verified Local Services & Business Directory",
     description:
       "Direct phone & WhatsApp access to verified local services across Shivamogga & 12 Karnataka cities.",
-    images: ["/og-image.png"],
+    images: ["/icon.png"],
   },
   robots: {
     index: true,

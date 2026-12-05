@@ -75,7 +75,18 @@ export default function NoticeDialog({ dialog, onClose }: NoticeDialogProps) {
       }
     };
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+
+    let autoCloseTimer: ReturnType<typeof setTimeout> | undefined;
+    if (dialog.mode === "notice") {
+      autoCloseTimer = setTimeout(() => {
+        onClose();
+      }, 3000);
+    }
+
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      if (autoCloseTimer) clearTimeout(autoCloseTimer);
+    };
   }, [dialog, busy, onClose]);
 
   if (!dialog) return null;

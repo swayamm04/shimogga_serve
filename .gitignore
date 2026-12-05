@@ -39,3 +39,6 @@ next-env.d.ts
 # Vercel / Turbopack
 .vercel
 .turbo
+
+# Auto-generated runtime backups
+backend/backups/*.json

@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCity } from "@/context/CityContext";
 import { categoryAPI } from "@/lib/api";
 import { getWhatsAppListingUrl, CITIES_DATA, ADMIN_WHATSAPP_NUMBER } from "@/data/cities";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 import {
   Building2,
   Calendar,
@@ -17,7 +18,6 @@ import {
   Mail,
   Phone,
   MapPin,
-  MessageCircle,
   AlertCircle,
   HelpCircle,
   ExternalLink,
@@ -171,7 +171,7 @@ function RegisterBusinessContent() {
               border: "1px solid #a7f3d0",
             }}
           >
-            <MessageCircle size={28} />
+            <WhatsAppIcon size={28} />
           </div>
 
           <div
@@ -234,7 +234,7 @@ function RegisterBusinessContent() {
                 textDecoration: "none",
               }}
             >
-              <MessageCircle size={20} />
+              <WhatsAppIcon size={20} />
               <span>Chat on WhatsApp with Directory Admin</span>
               <ExternalLink size={16} />
             </a>

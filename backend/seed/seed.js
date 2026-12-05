@@ -7,6 +7,9 @@ const Review = require('../models/Review');
 const Lead = require('../models/Lead');
 const VisitLog = require('../models/VisitLog');
 const City = require('../models/City');
+const Banner = require('../models/Banner');
+const LocalBrand = require('../models/LocalBrand');
+const SubscriptionPlan = require('../models/SubscriptionPlan');
 const { ensureDefaultCities } = require('../controllers/cityController');
 
 async function seedData() {
@@ -23,6 +26,9 @@ async function seedData() {
     await Lead.deleteMany({});
     await VisitLog.deleteMany({});
     await City.deleteMany({});
+    await Banner.deleteMany({});
+    await LocalBrand.deleteMany({});
+    await SubscriptionPlan.deleteMany({});
     await ensureDefaultCities();
 
     // 1. Create Default Users
@@ -854,6 +860,82 @@ async function seedData() {
         message: 'Need full deep cleaning for 3BHK house in Vinoba Nagar before house warming function.',
       },
     ]);
+
+    // 6. Seed Hero Slider Banners
+    console.log('Seeding homepage hero slider banners...');
+    await Banner.insertMany([
+      {
+        title: 'Find Trusted Local Services',
+        subtitle: 'Direct 1-tap phone & WhatsApp access across Karnataka',
+        badgeText: 'Vishwaas Verified',
+        image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1000&q=80',
+        accentColor: '#044324',
+        linkUrl: '/services?category=health-medical',
+        order: 0,
+        isActive: true,
+      },
+      {
+        title: 'B2B & Wholesale',
+        subtitle: 'Quick Quotes',
+        badgeText: 'Vishwaas Verified',
+        image: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=800&q=80',
+        accentColor: '#065f46',
+        linkUrl: '/services?category=construction-building',
+        order: 1,
+        isActive: true,
+      },
+      {
+        title: 'Repairs & Services',
+        subtitle: 'Get Nearest Vendor',
+        badgeText: 'Vishwaas Verified',
+        image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=800&q=80',
+        accentColor: '#047857',
+        linkUrl: '/services?category=services-repairs',
+        order: 2,
+        isActive: true,
+      },
+      {
+        title: 'Real Estate',
+        subtitle: 'Finest Agents',
+        badgeText: 'Vishwaas Verified',
+        image: 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=80',
+        accentColor: '#14532d',
+        linkUrl: '/services?category=construction-building',
+        order: 3,
+        isActive: true,
+      },
+      {
+        title: 'Doctors',
+        subtitle: '24x7 Care',
+        badgeText: 'Vishwaas Verified',
+        image: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=800&q=80',
+        accentColor: '#15803d',
+        linkUrl: '/services?category=health-medical',
+        order: 4,
+        isActive: true,
+      },
+    ]);
+
+    // 7. Seed Default Dynamic Subscription Plans
+    console.log('Seeding subscription plans...');
+    await SubscriptionPlan.create([
+      { durationValue: 1, durationUnit: 'month', price: 999, order: 0 },
+      { durationValue: 6, durationUnit: 'month', price: 4999, order: 1 },
+      { durationValue: 1, durationUnit: 'year', price: 8999, order: 2 },
+    ]);
+
+    // 8. Seed Local Brands Marquee
+    console.log('Seeding local brands...');
+    await LocalBrand.insertMany(
+      insertedBusinesses.map((biz, idx) => ({
+        name: biz.name,
+        logo: biz.media?.logo || 'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=400&q=80',
+        linkUrl: `/business/${biz.slug}`,
+        cities: [biz.location?.city || 'Shivamogga'],
+        order: idx,
+        isActive: true,
+      }))
+    );
 
     console.log('===========================================================');
     console.log(' SEEDING COMPLETE SUCCESSFULLY!');

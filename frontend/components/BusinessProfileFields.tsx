@@ -22,6 +22,9 @@ export interface BusinessProfileData {
   whatsapp: string;
   email: string;
   website: string;
+  facebook: string;
+  instagram: string;
+  youtube: string;
   city: string;
   area: string;
   pincode: string;
@@ -53,6 +56,9 @@ export function createEmptyBusinessProfileData(
     whatsapp: "",
     email: "",
     website: "",
+    facebook: "",
+    instagram: "",
+    youtube: "",
     city: defaultCity,
     area: "Gandhi Bazaar",
     pincode: "577201",
@@ -93,6 +99,9 @@ export function profileDataFromBusiness(biz: any, categoriesList: any[]): Busine
     whatsapp: biz?.contact?.whatsapp || "",
     email: biz?.contact?.email || "",
     website: biz?.contact?.website || "",
+    facebook: biz?.contact?.facebook || "",
+    instagram: biz?.contact?.instagram || "",
+    youtube: biz?.contact?.youtube || "",
     city: biz?.location?.city || "Shivamogga",
     area: biz?.location?.area || "",
     pincode: biz?.location?.pincode || "577201",
@@ -449,6 +458,40 @@ export default function BusinessProfileFields({
             placeholder="e.g. https://yourbusiness.com"
             value={value.website}
             onChange={(e) => update("website", e.target.value)}
+            style={inputStyle}
+          />
+        </div>
+      </div>
+
+      {/* Social Media Profile Links (Optional) */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.7rem" }}>
+        <div>
+          <label style={labelStyle}>Facebook Profile (Optional)</label>
+          <input
+            type="url"
+            placeholder="https://facebook.com/yourpage"
+            value={value.facebook}
+            onChange={(e) => update("facebook", e.target.value)}
+            style={inputStyle}
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>Instagram Profile (Optional)</label>
+          <input
+            type="url"
+            placeholder="https://instagram.com/yourhandle"
+            value={value.instagram}
+            onChange={(e) => update("instagram", e.target.value)}
+            style={inputStyle}
+          />
+        </div>
+        <div>
+          <label style={labelStyle}>YouTube Channel (Optional)</label>
+          <input
+            type="url"
+            placeholder="https://youtube.com/@yourchannel"
+            value={value.youtube}
+            onChange={(e) => update("youtube", e.target.value)}
             style={inputStyle}
           />
         </div>

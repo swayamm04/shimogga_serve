@@ -1,13 +1,79 @@
+const fs = require('fs');
+const path = require('path');
 const Business = require('../models/Business');
 const User = require('../models/User');
 const Category = require('../models/Category');
 const City = require('../models/City');
+const Banner = require('../models/Banner');
+const LocalBrand = require('../models/LocalBrand');
+const SubscriptionPlan = require('../models/SubscriptionPlan');
 const Lead = require('../models/Lead');
 const VisitLog = require('../models/VisitLog');
 const AuditLog = require('../models/AuditLog');
+const Review = require('../models/Review');
 const { ensureCloudinaryUrl } = require('../config/cloudinary');
 const { syncBusinessAndOwnerState, syncAllBusinessSubscriptions } = require('../utils/subscriptionSync');
 const { recordAuditLog } = require('../utils/auditLogger');
+
+const BACKUP_DIR = path.join(__dirname, '..', 'backups');
+const BACKUP_FILE_PATH = path.join(BACKUP_DIR, 'vishwaas-businesses-backup.json');
+
+async function buildBusinessesBackupPayload() {
+  const businesses = await Business.find({})
+    .populate('category', 'name slug icon emoji subcategories')
+    .populate('owner', 'name email phone role')
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
+
+  return {
+    app: 'Vishwaas',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    count: businesses.length,
+    businesses: businesses.map((b) => ({
+      name: b.name,
+      slug: b.slug,
+      categoryName: b.categoryName || b.category?.name || 'Local Business',
+      categorySlug: b.category?.slug || '',
+      subcategory: b.subcategory || '',
+      tagline: b.tagline || '',
+      description: b.description || '',
+      contact: b.contact || {},
+      location: b.location || {},
+      services: Array.isArray(b.services) ? b.services : [],
+      amenities: Array.isArray(b.amenities) ? b.amenities : [],
+      tags: Array.isArray(b.tags) ? b.tags : [],
+      workingHours: Array.isArray(b.workingHours) ? b.workingHours : [],
+      media: b.media || {},
+      subscription: b.subscription || {},
+      isVerified: b.isVerified !== undefined ? b.isVerified : true,
+      isFeatured: b.isFeatured !== undefined ? b.isFeatured : true,
+      status: b.status || 'approved',
+      owner: b.owner
+        ? {
+            name: b.owner.name || b.name,
+            email: b.owner.email || b.contact?.email || '',
+            phone: b.owner.phone || b.contact?.phone || '',
+            role: b.owner.role || 'business',
+          }
+        : undefined,
+    })),
+  };
+}
+
+async function writeBusinessesBackupSnapshot() {
+  try {
+    const payload = await buildBusinessesBackupPayload();
+    if (!fs.existsSync(BACKUP_DIR)) {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    }
+    fs.writeFileSync(BACKUP_FILE_PATH, JSON.stringify(payload, null, 2), 'utf8');
+    return payload;
+  } catch (err) {
+    console.warn('Business auto-backup notice:', err.message);
+    return null;
+  }
+}
 
 const normalizeStringList = (raw) => {
   const arr = Array.isArray(raw)
@@ -96,7 +162,7 @@ exports.getDashboardStats = async (req, res) => {
     const recentlyAdded = await Business.find()
       .populate('category', 'name icon emoji')
       .populate('owner', 'name email phone role isActive')
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(8);
 
     // Businesses Near Expiry (< 15 days)
@@ -194,7 +260,7 @@ exports.getAdminBusinesses = async (req, res) => {
     const businesses = await Business.find(query)
       .populate('category', 'name slug icon emoji')
       .populate('owner', 'name email phone role isActive')
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limitNum);
 
@@ -276,6 +342,9 @@ exports.updateBusinessAdmin = async (req, res) => {
         ...(contact.whatsapp !== undefined ? { whatsapp: String(contact.whatsapp).trim() } : {}),
         ...(contact.email !== undefined ? { email: String(contact.email).trim() } : {}),
         ...(contact.website !== undefined ? { website: String(contact.website).trim() } : {}),
+        ...(contact.facebook !== undefined ? { facebook: String(contact.facebook).trim() } : {}),
+        ...(contact.instagram !== undefined ? { instagram: String(contact.instagram).trim() } : {}),
+        ...(contact.youtube !== undefined ? { youtube: String(contact.youtube).trim() } : {}),
       };
     }
 
@@ -363,6 +432,8 @@ exports.updateBusinessAdmin = async (req, res) => {
       targetName: business.name,
     });
 
+    writeBusinessesBackupSnapshot().catch(() => {});
+
     res.status(200).json({
       success: true,
       message: 'Business updated successfully by admin',
@@ -397,6 +468,8 @@ exports.deleteBusinessAdmin = async (req, res) => {
       targetType: 'Business',
       targetName: business.name,
     });
+
+    writeBusinessesBackupSnapshot().catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -471,6 +544,9 @@ exports.createBusinessAdmin = async (req, res) => {
       whatsapp,
       email,
       website,
+      facebook,
+      instagram,
+      youtube,
       city = 'Shivamogga',
       area = 'Central',
       pincode = '577201',
@@ -483,6 +559,7 @@ exports.createBusinessAdmin = async (req, res) => {
       amenities,
       tags,
       workingHours,
+      planId,
       planDuration = '1 year',
       amount,
       isFeatured = true,
@@ -572,19 +649,50 @@ exports.createBusinessAdmin = async (req, res) => {
       catDoc = await Category.findOne();
     }
 
-    // Subscription Duration Dates
+    // Subscription Duration Dates & Pricing
     const now = new Date();
     const expiryDate = new Date(now);
-    let planAmount = amount !== undefined ? Number(amount) : 8999;
-    if (planDuration === '1 month') {
+    let resolvedDurationLabel = String(planDuration || '1 year').trim();
+    let planAmount = amount !== undefined && amount !== null ? Number(amount) : undefined;
+
+    if (planId) {
+      const selectedPlan = await SubscriptionPlan.findById(planId);
+      if (selectedPlan) {
+        resolvedDurationLabel =
+          selectedPlan.durationLabel ||
+          `${selectedPlan.durationValue} ${selectedPlan.durationUnit}${selectedPlan.durationValue === 1 ? '' : 's'}`;
+        if (planAmount === undefined || Number.isNaN(planAmount)) {
+          planAmount = Number(selectedPlan.price) || 0;
+        }
+      }
+    }
+
+    const durationMatch = resolvedDurationLabel.match(/^(\d+)\s*(day|days|month|months|year|years)$/i);
+    if (durationMatch) {
+      const qty = Math.max(1, parseInt(durationMatch[1], 10));
+      const unitRaw = durationMatch[2].toLowerCase();
+      if (unitRaw.startsWith('day')) {
+        expiryDate.setDate(now.getDate() + qty);
+        if (planAmount === undefined) planAmount = 999;
+      } else if (unitRaw.startsWith('month')) {
+        expiryDate.setMonth(now.getMonth() + qty);
+        if (planAmount === undefined) planAmount = qty === 6 ? 4999 : 999 * qty;
+      } else {
+        expiryDate.setFullYear(now.getFullYear() + qty);
+        if (planAmount === undefined) planAmount = 8999 * qty;
+      }
+    } else if (resolvedDurationLabel === '1 month') {
       expiryDate.setMonth(now.getMonth() + 1);
-      if (amount === undefined) planAmount = 999;
-    } else if (planDuration === '6 months') {
+      if (planAmount === undefined) planAmount = 999;
+    } else if (resolvedDurationLabel === '6 months') {
       expiryDate.setMonth(now.getMonth() + 6);
-      if (amount === undefined) planAmount = 4999;
+      if (planAmount === undefined) planAmount = 4999;
     } else {
       expiryDate.setFullYear(now.getFullYear() + 1);
-      if (amount === undefined) planAmount = 8999;
+      if (planAmount === undefined) planAmount = 8999;
+    }
+    if (planAmount === undefined || Number.isNaN(planAmount)) {
+      planAmount = 8999;
     }
 
     const resolvedCoverImage =
@@ -621,6 +729,9 @@ exports.createBusinessAdmin = async (req, res) => {
         whatsapp: whatsapp || phone.trim(),
         email: email || cleanEmail,
         website: website ? String(website).trim() : '',
+        facebook: facebook ? String(facebook).trim() : '',
+        instagram: instagram ? String(instagram).trim() : '',
+        youtube: youtube ? String(youtube).trim() : '',
       },
       location: {
         address: address || `${area}, ${city}`,
@@ -641,7 +752,7 @@ exports.createBusinessAdmin = async (req, res) => {
               { day: 'Sunday', openTime: '', closeTime: '', isClosed: true },
             ],
       subscription: {
-        planDuration,
+        planDuration: resolvedDurationLabel,
         amount: planAmount,
         registeredDate: now,
         startDate: now,
@@ -667,10 +778,12 @@ exports.createBusinessAdmin = async (req, res) => {
       req,
       user: req.user,
       action: 'CREATE BUSINESS',
-      summary: `Created business "${business.name}" in ${city} (${planDuration} plan, login: ${cleanEmail})`,
+      summary: `Created business "${business.name}" in ${city} (${resolvedDurationLabel} plan, login: ${cleanEmail})`,
       targetType: 'Business',
       targetName: business.name,
     });
+
+    writeBusinessesBackupSnapshot().catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -1026,6 +1139,695 @@ exports.deleteCity = async (req, res) => {
     res.status(200).json({ success: true, message: `City "${city.name}" removed successfully` });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message || 'Server error deleting city' });
+  }
+};
+
+// @desc    Get all Hero Banners (Admin)
+// @route   GET /api/admin/banners
+// @access  Private (Role: 'admin')
+exports.getBannersAdmin = async (req, res) => {
+  try {
+    const banners = await Banner.find({}).sort({ order: 1, createdAt: 1 });
+    res.status(200).json({ success: true, count: banners.length, data: banners });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error fetching banners' });
+  }
+};
+
+// @desc    Create a Hero Banner (Admin)
+// @route   POST /api/admin/banners
+// @access  Private (Role: 'admin')
+exports.createBannerAdmin = async (req, res) => {
+  try {
+    const { title, subtitle, image, accentColor, linkUrl, order, isActive } = req.body;
+    if (!image || !String(image).trim()) {
+      return res.status(400).json({ success: false, message: 'Banner image is required' });
+    }
+
+    const resolvedImage = await ensureCloudinaryUrl(String(image).trim(), 'vishwaas/banners');
+    const totalBanners = await Banner.countDocuments();
+    const cleanTitle = title ? String(title).trim() : '';
+
+    const banner = await Banner.create({
+      title: cleanTitle,
+      subtitle: subtitle ? String(subtitle).trim() : '',
+      badgeText: 'Vishwaas Verified',
+      image: resolvedImage,
+      accentColor: accentColor && String(accentColor).trim() ? String(accentColor).trim() : '#044324',
+      linkUrl: linkUrl ? String(linkUrl).trim() : '',
+      order: order !== undefined && order !== '' ? Number(order) : totalBanners,
+      isActive: isActive !== undefined ? !!isActive : true,
+    });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'ADD BANNER',
+      summary: `Added hero banner${banner.title ? ` "${banner.title}"` : ''}`,
+      targetType: 'Banner',
+      targetName: banner.title || 'Hero Banner',
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Banner${banner.title ? ` "${banner.title}"` : ''} added successfully`,
+      data: banner,
+    });
+  } catch (err) {
+    console.error('Create banner error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error creating banner' });
+  }
+};
+
+// @desc    Update a Hero Banner (Admin)
+// @route   PUT /api/admin/banners/:id
+// @access  Private (Role: 'admin')
+exports.updateBannerAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, subtitle, image, accentColor, linkUrl, order, isActive } = req.body;
+    const banner = await Banner.findById(id);
+    if (!banner) {
+      return res.status(404).json({ success: false, message: 'Banner not found' });
+    }
+
+    if (title !== undefined) banner.title = String(title).trim();
+    if (subtitle !== undefined) banner.subtitle = String(subtitle).trim();
+    banner.badgeText = 'Vishwaas Verified';
+    if (image !== undefined && String(image).trim()) {
+      banner.image = await ensureCloudinaryUrl(String(image).trim(), 'vishwaas/banners');
+    }
+    if (accentColor !== undefined && String(accentColor).trim()) banner.accentColor = String(accentColor).trim();
+    if (linkUrl !== undefined) banner.linkUrl = String(linkUrl).trim();
+    if (order !== undefined && order !== '') banner.order = Number(order);
+    if (isActive !== undefined) banner.isActive = !!isActive;
+
+    await banner.save();
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'UPDATE BANNER',
+      summary: `Updated hero banner${banner.title ? ` "${banner.title}"` : ''}`,
+      targetType: 'Banner',
+      targetName: banner.title || 'Hero Banner',
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Banner${banner.title ? ` "${banner.title}"` : ''} updated successfully`,
+      data: banner,
+    });
+  } catch (err) {
+    console.error('Update banner error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error updating banner' });
+  }
+};
+
+// @desc    Delete a Hero Banner (Admin)
+// @route   DELETE /api/admin/banners/:id
+// @access  Private (Role: 'admin')
+exports.deleteBannerAdmin = async (req, res) => {
+  try {
+    const banner = await Banner.findById(req.params.id);
+    if (!banner) {
+      return res.status(404).json({ success: false, message: 'Banner not found' });
+    }
+
+    await Banner.findByIdAndDelete(banner._id);
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'DELETE BANNER',
+      summary: `Removed hero banner "${banner.title}"`,
+      targetType: 'Banner',
+      targetName: banner.title,
+    });
+
+    res.status(200).json({ success: true, message: `Banner "${banner.title}" removed successfully` });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error deleting banner' });
+  }
+};
+
+// @desc    Reorder Hero Banners (Admin)
+// @route   PUT /api/admin/banners/reorder
+// @access  Private (Role: 'admin')
+exports.reorderBannersAdmin = async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'orderedIds array is required' });
+    }
+
+    await Promise.all(
+      orderedIds.map((id, idx) =>
+        Banner.findByIdAndUpdate(id, { $set: { order: idx } })
+      )
+    );
+
+    const updated = await Banner.find({}).sort({ order: 1, createdAt: 1 });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'REORDER BANNERS',
+      summary: `Reordered ${orderedIds.length} hero slider banners`,
+      targetType: 'Banner',
+      targetName: 'Hero Slider Order',
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Banner slide order saved successfully',
+      data: updated,
+    });
+  } catch (err) {
+    console.error('Reorder banners error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error reordering banners' });
+  }
+};
+
+// @desc    Get All Dynamic Subscription Plans (Admin)
+// @route   GET /api/admin/subscription-plans
+exports.getSubscriptionPlansAdmin = async (req, res) => {
+  try {
+    const plans = await SubscriptionPlan.find({}).sort({ durationUnit: 1, durationValue: 1, price: 1, createdAt: 1 });
+    res.status(200).json({ success: true, count: plans.length, data: plans });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error fetching subscription plans' });
+  }
+};
+
+// @desc    Create Dynamic Subscription Plan (Admin)
+// @route   POST /api/admin/subscription-plans
+exports.createSubscriptionPlanAdmin = async (req, res) => {
+  try {
+    const durationValue = parseInt(req.body.durationValue, 10);
+    const durationUnit = req.body.durationUnit === 'year' ? 'year' : 'month';
+    const price = Number(req.body.price);
+
+    if (!durationValue || durationValue < 1) {
+      return res.status(400).json({ success: false, message: 'Duration number must be at least 1' });
+    }
+    if (Number.isNaN(price) || price < 0) {
+      return res.status(400).json({ success: false, message: 'Valid plan price is required' });
+    }
+
+    const total = await SubscriptionPlan.countDocuments();
+    const plan = await SubscriptionPlan.create({
+      durationValue,
+      durationUnit,
+      price,
+      order: total,
+    });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'CREATE SUBSCRIPTION PLAN',
+      summary: `Added subscription plan "${plan.durationLabel}" for ₹${plan.price}`,
+      targetType: 'SubscriptionPlan',
+      targetId: String(plan._id),
+      targetName: `${plan.durationLabel} - ₹${plan.price}`,
+    });
+
+    res.status(201).json({ success: true, data: plan });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error creating subscription plan' });
+  }
+};
+
+// @desc    Update Dynamic Subscription Plan (Admin)
+// @route   PUT /api/admin/subscription-plans/:id
+exports.updateSubscriptionPlanAdmin = async (req, res) => {
+  try {
+    const plan = await SubscriptionPlan.findById(req.params.id);
+    if (!plan) {
+      return res.status(404).json({ success: false, message: 'Subscription plan not found' });
+    }
+    const durationValue = parseInt(req.body.durationValue, 10);
+    const durationUnit = req.body.durationUnit === 'year' ? 'year' : 'month';
+    const price = Number(req.body.price);
+
+    if (!durationValue || durationValue < 1) {
+      return res.status(400).json({ success: false, message: 'Duration number must be at least 1' });
+    }
+    if (Number.isNaN(price) || price < 0) {
+      return res.status(400).json({ success: false, message: 'Valid plan price is required' });
+    }
+
+    plan.durationValue = durationValue;
+    plan.durationUnit = durationUnit;
+    plan.price = price;
+    await plan.save();
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'UPDATE SUBSCRIPTION PLAN',
+      summary: `Updated subscription plan to "${plan.durationLabel}" for ₹${plan.price}`,
+      targetType: 'SubscriptionPlan',
+      targetId: String(plan._id),
+      targetName: `${plan.durationLabel} - ₹${plan.price}`,
+    });
+
+    res.status(200).json({ success: true, data: plan });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error updating subscription plan' });
+  }
+};
+
+// @desc    Delete Dynamic Subscription Plan (Admin)
+// @route   DELETE /api/admin/subscription-plans/:id
+exports.deleteSubscriptionPlanAdmin = async (req, res) => {
+  try {
+    const plan = await SubscriptionPlan.findById(req.params.id);
+    if (!plan) {
+      return res.status(404).json({ success: false, message: 'Subscription plan not found' });
+    }
+
+    await plan.deleteOne();
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'DELETE SUBSCRIPTION PLAN',
+      summary: `Removed subscription plan "${plan.durationLabel}" (₹${plan.price})`,
+      targetType: 'SubscriptionPlan',
+      targetId: req.params.id,
+      targetName: `${plan.durationLabel} - ₹${plan.price}`,
+    });
+
+    res.status(200).json({ success: true, message: 'Subscription plan deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error deleting subscription plan' });
+  }
+};
+
+// @desc    Get All Local Brands (Admin)
+// @route   GET /api/admin/local-brands
+exports.getLocalBrandsAdmin = async (req, res) => {
+  try {
+    const brands = await LocalBrand.find({}).sort({ order: 1, createdAt: 1 });
+    res.status(200).json({ success: true, count: brands.length, data: brands });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error fetching local brands' });
+  }
+};
+
+// @desc    Create Local Brand (Admin)
+// @route   POST /api/admin/local-brands
+exports.createLocalBrandAdmin = async (req, res) => {
+  try {
+    const { name, logo, linkUrl, cities, order, isActive } = req.body;
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Brand name is required' });
+    }
+    if (!logo || !String(logo).trim()) {
+      return res.status(400).json({ success: false, message: 'Brand logo is required' });
+    }
+
+    const resolvedLogo = await ensureCloudinaryUrl(String(logo).trim(), 'vishwaas/local-brands');
+    const resolvedCities = Array.isArray(cities)
+      ? cities.map((c) => String(c || '').trim()).filter(Boolean)
+      : [];
+    const total = await LocalBrand.countDocuments();
+
+    const brand = await LocalBrand.create({
+      name: String(name).trim(),
+      logo: resolvedLogo,
+      linkUrl: linkUrl ? String(linkUrl).trim() : '',
+      cities: resolvedCities,
+      order: order !== undefined ? Number(order) : total,
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
+    });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'CREATE LOCAL BRAND',
+      summary: `Added local brand "${brand.name}"`,
+      targetType: 'LocalBrand',
+      targetId: String(brand._id),
+      targetName: brand.name,
+    });
+
+    res.status(201).json({ success: true, data: brand });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error creating local brand' });
+  }
+};
+
+// @desc    Update Local Brand (Admin)
+// @route   PUT /api/admin/local-brands/:id
+exports.updateLocalBrandAdmin = async (req, res) => {
+  try {
+    const brand = await LocalBrand.findById(req.params.id);
+    if (!brand) {
+      return res.status(404).json({ success: false, message: 'Local brand not found' });
+    }
+
+    const { name, logo, linkUrl, cities, order, isActive } = req.body;
+    if (name !== undefined && String(name).trim()) brand.name = String(name).trim();
+    if (logo !== undefined && String(logo).trim()) {
+      brand.logo = await ensureCloudinaryUrl(String(logo).trim(), 'vishwaas/local-brands');
+    }
+    if (linkUrl !== undefined) brand.linkUrl = String(linkUrl).trim();
+    if (cities !== undefined) {
+      brand.cities = Array.isArray(cities)
+        ? cities.map((c) => String(c || '').trim()).filter(Boolean)
+        : [];
+    }
+    if (order !== undefined) brand.order = Number(order);
+    if (isActive !== undefined) brand.isActive = Boolean(isActive);
+
+    await brand.save();
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'UPDATE LOCAL BRAND',
+      summary: `Updated local brand "${brand.name}"`,
+      targetType: 'LocalBrand',
+      targetId: String(brand._id),
+      targetName: brand.name,
+    });
+
+    res.status(200).json({ success: true, data: brand });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Server error updating local brand' });
+  }
+};
+
+// @desc    Delete Local Brand (Admin)
+// @route   DELETE /api/admin/local-brands/:id
+exports.deleteLocalBrandAdmin = async (req, res) => {
+  try {
+    const brand = await LocalBrand.findById(req.params.id);
+    if (!brand) {
+      return res.status(404).json({ success: false, message: 'Local brand not found' });
+    }
+
+    await brand.deleteOne();
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'DELETE LOCAL BRAND',
+      summary: `Deleted local brand "${brand.name}"`,
+      targetType: 'LocalBrand',
+      targetId: req.params.id,
+      targetName: brand.name,
+    });
+
+    res.status(200).json({ success: true, message: 'Local brand deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Server error deleting local brand' });
+  }
+};
+
+// @desc    Generate & Save Business Backup JSON (Admin)
+// @route   GET /api/admin/businesses/backup
+exports.backupBusinessesAdmin = async (req, res) => {
+  try {
+    const payload = await buildBusinessesBackupPayload();
+    if (!fs.existsSync(BACKUP_DIR)) {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    }
+    fs.writeFileSync(BACKUP_FILE_PATH, JSON.stringify(payload, null, 2), 'utf8');
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'BACKUP BUSINESSES',
+      summary: `Created JSON backup of ${payload.count} business listings`,
+      targetType: 'Business',
+      targetName: `Backup (${payload.count})`,
+    });
+
+    res.status(200).json({
+      success: true,
+      backupPath: 'backend/backups/vishwaas-businesses-backup.json',
+      data: payload,
+    });
+  } catch (err) {
+    console.error('Business backup error:', err);
+    res.status(500).json({ success: false, message: 'Server error creating business backup' });
+  }
+};
+
+// @desc    Import Businesses from Backup JSON File (Admin)
+// @route   POST /api/admin/businesses/import
+exports.importBusinessesAdmin = async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body)
+      ? req.body
+      : Array.isArray(req.body?.businesses)
+        ? req.body.businesses
+        : Array.isArray(req.body?.data)
+          ? req.body.data
+          : [];
+    const mode = req.body?.mode === 'upsert' ? 'upsert' : 'skip';
+
+    if (rawList.length === 0) {
+      return res.status(400).json({ success: false, message: 'Backup file does not contain any business records' });
+    }
+
+    let createdCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+    const errors = [];
+
+    for (let i = 0; i < rawList.length; i++) {
+      const item = rawList[i] || {};
+      const bizName = String(item.name || '').trim();
+      const bizPhone = String(item.contact?.phone || item.phone || '').trim();
+      if (!bizName) {
+        skippedCount++;
+        errors.push(`Row ${i + 1}: missing business name`);
+        continue;
+      }
+
+      const catName = String(item.categoryName || item.category?.name || 'Local Services').trim();
+      const catSlugRaw =
+        String(item.categorySlug || item.category?.slug || '').trim() ||
+        catName.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-');
+      let catDoc = null;
+      if (catSlugRaw) catDoc = await Category.findOne({ slug: catSlugRaw });
+      if (!catDoc && catName) {
+        catDoc = await Category.findOne({ name: new RegExp(`^${catName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
+      }
+      if (!catDoc) {
+        catDoc = await Category.create({
+          name: catName,
+          slug: catSlugRaw || `category-${Date.now()}-${i}`,
+          icon: 'Building2',
+          subcategories: item.subcategory ? [String(item.subcategory).trim()] : [],
+        });
+      }
+
+      const cityName = String(item.location?.city || item.city || 'Shivamogga').trim();
+      if (cityName) {
+        const citySlug = cityName.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-');
+        const existingCity = await City.findOne({ $or: [{ slug: citySlug }, { name: new RegExp(`^${cityName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }] });
+        if (!existingCity) {
+          await City.create({ name: cityName, slug: citySlug }).catch(() => {});
+        }
+      }
+
+      const cleanCitySlug = cityName.toLowerCase().replace(/[^\w]/g, '') || 'karnataka';
+      const cleanNameSlug = bizName.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-') || `business-${i + 1}`;
+      const baseSlug = String(item.slug || `${cleanNameSlug}-${cleanCitySlug}`).trim();
+
+      const existingBySlug = await Business.findOne({ slug: baseSlug });
+      if (existingBySlug && mode === 'skip') {
+        skippedCount++;
+        continue;
+      }
+
+      const fallbackEmail = `${cleanNameSlug}.${i + 1}@imported.vishwaas.local`.toLowerCase();
+      const ownerEmail = String(item.owner?.email || item.contact?.email || fallbackEmail).toLowerCase().trim();
+      let ownerUser = await User.findOne({ email: ownerEmail });
+      if (!ownerUser) {
+        ownerUser = await User.create({
+          name: String(item.owner?.name || bizName).trim(),
+          email: ownerEmail,
+          password: String(item.owner?.password || 'Vishwaas@123'),
+          phone: String(item.owner?.phone || bizPhone || ''),
+          role: 'business',
+        });
+      }
+
+      const now = new Date();
+      const defaultExpiry = new Date(now);
+      defaultExpiry.setFullYear(now.getFullYear() + 1);
+      const subRaw = item.subscription || {};
+      const parsedExpiry = subRaw.expiryDate ? new Date(subRaw.expiryDate) : defaultExpiry;
+
+      const payloadData = {
+        name: bizName,
+        owner: ownerUser._id,
+        category: catDoc._id,
+        categoryName: catDoc.name || catName,
+        subcategory: String(item.subcategory || '').trim(),
+        tagline: String(item.tagline || '').trim(),
+        description: String(item.description || '').trim(),
+        contact: {
+          phone: bizPhone || '+91 94481 00000',
+          alternatePhone: String(item.contact?.alternatePhone || '').trim(),
+          whatsapp: String(item.contact?.whatsapp || bizPhone || '').trim(),
+          email: String(item.contact?.email || ownerEmail).trim(),
+          website: String(item.contact?.website || '').trim(),
+          facebook: String(item.contact?.facebook || '').trim(),
+          instagram: String(item.contact?.instagram || '').trim(),
+          youtube: String(item.contact?.youtube || '').trim(),
+        },
+        location: {
+          address: String(item.location?.address || `${item.location?.area || 'Central'}, ${cityName}`).trim(),
+          area: String(item.location?.area || 'Central').trim(),
+          city: cityName,
+          state: String(item.location?.state || 'Karnataka').trim(),
+          pincode: String(item.location?.pincode || '577201').trim(),
+          googleMapUrl: String(item.location?.googleMapUrl || '').trim(),
+        },
+        services: normalizeStringList(item.services),
+        amenities: normalizeStringList(item.amenities),
+        tags: normalizeStringList(item.tags),
+        workingHours:
+          Array.isArray(item.workingHours) && item.workingHours.length > 0
+            ? item.workingHours
+            : [
+                { day: 'Mon - Sat', openTime: '09:00 AM', closeTime: '08:00 PM', isClosed: false },
+                { day: 'Sunday', openTime: '', closeTime: '', isClosed: true },
+              ],
+        media: {
+          coverImage:
+            String(item.media?.coverImage || '').trim() ||
+            'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+          logo:
+            String(item.media?.logo || '').trim() ||
+            'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=400&q=80',
+          gallery: Array.isArray(item.media?.gallery) ? item.media.gallery.filter(Boolean) : [],
+        },
+        subscription: {
+          planDuration: String(subRaw.planDuration || '1 year').trim(),
+          amount: Number(subRaw.amount) || 8999,
+          registeredDate: subRaw.registeredDate ? new Date(subRaw.registeredDate) : now,
+          startDate: subRaw.startDate ? new Date(subRaw.startDate) : now,
+          expiryDate: Number.isNaN(parsedExpiry.getTime()) ? defaultExpiry : parsedExpiry,
+          status: subRaw.status || 'active',
+          paymentStatus: subRaw.paymentStatus || 'paid',
+        },
+        isVerified: item.isVerified !== undefined ? Boolean(item.isVerified) : true,
+        isFeatured: item.isFeatured !== undefined ? Boolean(item.isFeatured) : true,
+        status: item.status || 'approved',
+      };
+
+      if (existingBySlug && mode === 'upsert') {
+        Object.assign(existingBySlug, payloadData);
+        await existingBySlug.save();
+        updatedCount++;
+      } else {
+        let finalSlug = baseSlug;
+        let suffix = 1;
+        while (await Business.findOne({ slug: finalSlug })) {
+          finalSlug = `${baseSlug}-${suffix++}`;
+        }
+        await Business.create({ ...payloadData, slug: finalSlug });
+        createdCount++;
+      }
+    }
+
+    await writeBusinessesBackupSnapshot();
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'IMPORT BUSINESSES',
+      summary: `Imported backup file: ${createdCount} added, ${updatedCount} updated, ${skippedCount} skipped`,
+      targetType: 'Business',
+      targetName: `Import (${createdCount + updatedCount})`,
+    });
+
+    res.status(200).json({
+      success: true,
+      created: createdCount,
+      updated: updatedCount,
+      skipped: skippedCount,
+      errors,
+      message: `Import complete: ${createdCount} added, ${updatedCount} updated, ${skippedCount} skipped.`,
+    });
+  } catch (err) {
+    console.error('Business import error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error importing businesses' });
+  }
+};
+
+// @desc    Clear Selected Directory Data (Admin Only — Destructive)
+// @route   POST /api/admin/clear-data
+exports.clearDataAdmin = async (req, res) => {
+  try {
+    const targets = Array.isArray(req.body?.targets) ? req.body.targets : [];
+    const allowed = new Set(['businesses', 'categories', 'cities', 'banners', 'activityLogs']);
+    const validTargets = targets.filter((t) => allowed.has(t));
+
+    if (validTargets.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one data section to clear' });
+    }
+
+    const clearedLabels = [];
+
+    if (validTargets.includes('businesses')) {
+      await writeBusinessesBackupSnapshot().catch(() => {});
+      await Review.deleteMany({});
+      await Lead.deleteMany({});
+      await VisitLog.deleteMany({});
+      await Business.deleteMany({});
+      await User.deleteMany({ role: 'business' });
+      clearedLabels.push('Businesses');
+    }
+
+    if (validTargets.includes('categories')) {
+      await Category.deleteMany({});
+      clearedLabels.push('Categories');
+    }
+
+    if (validTargets.includes('cities')) {
+      await City.deleteMany({});
+      clearedLabels.push('Cities');
+    }
+
+    if (validTargets.includes('banners')) {
+      await Banner.deleteMany({});
+      clearedLabels.push('Hero Banners');
+    }
+
+    if (validTargets.includes('activityLogs')) {
+      await AuditLog.deleteMany({});
+      clearedLabels.push('Activity Logs');
+    }
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: validTargets.includes('activityLogs') && validTargets.length === 1
+        ? 'CLEAR ACTIVITY LOGS'
+        : 'CLEAR DIRECTORY DATA',
+      summary: `Cleared selected data sections: ${clearedLabels.join(', ')}`,
+      targetType: 'System',
+      targetName: clearedLabels.join(', '),
+    });
+
+    res.status(200).json({
+      success: true,
+      cleared: clearedLabels,
+      message: `Successfully cleared: ${clearedLabels.join(', ')}`,
+    });
+  } catch (err) {
+    console.error('Clear data error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Server error clearing data' });
   }
 };
 

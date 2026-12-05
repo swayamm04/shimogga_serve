@@ -16,7 +16,6 @@ import BusinessProfileFields, {
 import {
   Eye,
   Phone,
-  MessageCircle,
   MapPin,
   Calendar,
   Clock,
@@ -487,7 +486,7 @@ export default function BusinessOwnerDashboardPage() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "0.85rem", color: "#64748b", fontWeight: 600 }}>WhatsApp Chats</span>
                 <div style={{ width: "34px", height: "34px", borderRadius: "8px", background: "#ecfdf5", display: "flex", alignItems: "center", justifyContent: "center", color: "#25D366" }}>
-                  <MessageCircle size={18} />
+                  <WhatsAppIcon size={18} />
                 </div>
               </div>
               <div style={{ fontSize: "2.2rem", fontWeight: 800, color: "#0f172a", marginTop: "0.4rem" }}>

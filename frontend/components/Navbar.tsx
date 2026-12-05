@@ -104,29 +104,6 @@ export default function Navbar() {
               {quotes[quoteIndex]}
             </span>
           </div>
-
-          <div
-            className="desktop-only"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "1rem",
-              fontSize: "0.75rem",
-              color: "#a4c4b0",
-            }}
-          >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-              <ShieldCheck size={13} color="#84cc16" /> Verified Directory
-            </span>
-            <a
-              href={whatsAppListingHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: "#84cc16", textDecoration: "none", fontWeight: 700 }}
-            >
-              Support: WhatsApp
-            </a>
-          </div>
         </div>
       </div>
 

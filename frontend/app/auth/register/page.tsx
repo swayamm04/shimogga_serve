@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ShieldCheck, MessageCircle, ArrowRight } from "lucide-react";
+import { ShieldCheck, ArrowRight } from "lucide-react";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 
 export default function RegisterUserPage() {
   return (
@@ -52,7 +53,7 @@ export default function RegisterUserPage() {
               className="btn-secondary"
               style={{ padding: "0.75rem 1.25rem", width: "100%" }}
             >
-              <MessageCircle size={16} color="#047857" /> Request Onboarding via WhatsApp
+              <WhatsAppIcon size={16} color="#047857" /> Request Onboarding via WhatsApp
             </a>
           </div>
         </div>

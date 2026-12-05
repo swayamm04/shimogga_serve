@@ -150,6 +150,38 @@ export const adminAPI = {
     api.post<any>('/admin/cities', data),
   deleteCity: (id: string) =>
     api.delete<any>(`/admin/cities/${id}`),
+  getBanners: () =>
+    api.get<any>('/admin/banners'),
+  createBanner: (data: any) =>
+    api.post<any>('/admin/banners', data),
+  updateBanner: (id: string, data: any) =>
+    api.put<any>(`/admin/banners/${id}`, data),
+  reorderBanners: (orderedIds: string[]) =>
+    api.put<any>('/admin/banners/reorder', { orderedIds }),
+  deleteBanner: (id: string) =>
+    api.delete<any>(`/admin/banners/${id}`),
+  getSubscriptionPlans: () =>
+    api.get<any>('/admin/subscription-plans'),
+  createSubscriptionPlan: (data: { durationValue: number; durationUnit: 'month' | 'year'; price: number }) =>
+    api.post<any>('/admin/subscription-plans', data),
+  updateSubscriptionPlan: (id: string, data: { durationValue: number; durationUnit: 'month' | 'year'; price: number }) =>
+    api.put<any>(`/admin/subscription-plans/${id}`, data),
+  deleteSubscriptionPlan: (id: string) =>
+    api.delete<any>(`/admin/subscription-plans/${id}`),
+  getLocalBrands: () =>
+    api.get<any>('/admin/local-brands'),
+  createLocalBrand: (data: any) =>
+    api.post<any>('/admin/local-brands', data),
+  updateLocalBrand: (id: string, data: any) =>
+    api.put<any>(`/admin/local-brands/${id}`, data),
+  deleteLocalBrand: (id: string) =>
+    api.delete<any>(`/admin/local-brands/${id}`),
+  backupBusinesses: () =>
+    api.get<any>('/admin/businesses/backup'),
+  importBusinesses: (businesses: any[], mode: 'skip' | 'upsert' = 'skip') =>
+    api.post<any>('/admin/businesses/import', { businesses, mode }),
+  clearData: (targets: string[]) =>
+    api.post<any>('/admin/clear-data', { targets }),
 };
 
 // Categories & Cities & Leads & Reviews
@@ -159,6 +191,15 @@ export const categoryAPI = {
 
 export const cityAPI = {
   getAll: () => api.get<any>('/cities'),
+};
+
+export const bannerAPI = {
+  getAll: () => api.get<any>('/banners'),
+};
+
+export const localBrandAPI = {
+  getAll: (city?: string) =>
+    api.get<any>(`/local-brands${city ? `?city=${encodeURIComponent(city)}` : ''}`),
 };
 
 export const timeAPI = {

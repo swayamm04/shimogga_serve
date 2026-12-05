@@ -76,6 +76,21 @@ const businessSchema = new mongoose.Schema(
         type: String,
         default: '',
       },
+      facebook: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      instagram: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      youtube: {
+        type: String,
+        trim: true,
+        default: '',
+      },
     },
     // Location Details
     location: {

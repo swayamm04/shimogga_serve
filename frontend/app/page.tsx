@@ -3,15 +3,17 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { businessAPI, categoryAPI } from "@/lib/api";
+import { businessAPI, categoryAPI, bannerAPI } from "@/lib/api";
 import { useCity } from "@/context/CityContext";
 import { getWhatsAppListingUrl } from "@/data/cities";
 import CategoryIcon from "@/components/CategoryIcon";
+import HeroBannerSlider, { HeroBannerItem } from "@/components/HeroBannerSlider";
+import LocalBrandsMarquee from "@/components/LocalBrandsMarquee";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 import {
   Search,
   MapPin,
   Phone,
-  MessageCircle,
   ShieldCheck,
   X,
   RotateCcw,
@@ -48,6 +50,8 @@ function HomePageContent() {
 
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [heroBanners, setHeroBanners] = useState<HeroBannerItem[]>([]);
+  const [bannersLoading, setBannersLoading] = useState(true);
   const [loading, setLoading] = useState(true);
 
   // Live Autocomplete Suggestions State
@@ -72,7 +76,7 @@ function HomePageContent() {
     if (urlSearch !== null) setSearchTerm(urlSearch || "");
   }, [urlCategory, urlSearch]);
 
-  // Load Categories once
+  // Load Categories & Hero Banners once
   useEffect(() => {
     categoryAPI
       .getAll()
@@ -85,6 +89,16 @@ function HomePageContent() {
         }
       })
       .catch((err) => console.error("Error loading categories:", err));
+
+    bannerAPI
+      .getAll()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          setHeroBanners(res.data);
+        }
+      })
+      .catch((err) => console.error("Error loading hero banners:", err))
+      .finally(() => setBannersLoading(false));
   }, []);
 
   // Fetch businesses automatically whenever filters, city, or search text change
@@ -231,66 +245,34 @@ function HomePageContent() {
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>
       {/* ═══════════════════════════════════════════════════════════
-          1. AUTHENTIC SERVICE-ORIENTED HERO SECTION (DARK FOREST)
+          1. COMPACT SEARCH BAR & MULTI-BANNER HERO SLIDER
           ═══════════════════════════════════════════════════════════ */}
       <section
+        className="hero-section-box"
         style={{
           position: "relative",
-          backgroundImage: "linear-gradient(180deg, rgba(2, 28, 14, 0.85) 0%, rgba(3, 38, 20, 0.88) 55%, rgba(1, 18, 9, 0.96) 100%), url('/hero-bg.jpg')",
-          backgroundSize: "cover",
-          backgroundPosition: "center 38%",
-          backgroundRepeat: "no-repeat",
-          color: "#ffffff",
-          padding: "clamp(3.2rem, 6vw, 5.5rem) 0 clamp(3.5rem, 7vw, 6rem)",
+          background: "linear-gradient(180deg, #f4f8f5 0%, #ffffff 100%)",
+          borderBottom: "1px solid var(--border)",
+          padding: "clamp(1.15rem, 2.2vw, 1.75rem) 0 clamp(1.5rem, 2.8vw, 2.25rem)",
           overflow: "visible",
           zIndex: 20,
         }}
       >
-        <div className="container" style={{ position: "relative", zIndex: 2 }}>
-          <div style={{ maxWidth: "880px", margin: "0 auto", textAlign: "center" }}>
-            {/* Verified Directory Tag */}
-            <div className="hero-badge">
-              <ShieldCheck size={14} color="#84cc16" />
-              <span className="desktop-only">
-                Vishwaas Verified Directory • {selectedCity} &amp; 12 Karnataka Hubs
-              </span>
-              <span className="mobile-only" style={{ whiteSpace: "nowrap" }}>
-                Verified Directory • {selectedCity} &amp; 12 Hubs
-              </span>
-            </div>
-
-            {/* Main Headline */}
+        <div className="container hero-content-stack" style={{ position: "relative", zIndex: 2 }}>
+          <div className="hero-search-section-wrap">
             <h1
               style={{
-                fontSize: "clamp(1.65rem, 4.2vw, 3.4rem)",
+                fontSize: "clamp(1.2rem, 2.2vw, 1.75rem)",
                 fontWeight: 800,
-                lineHeight: 1.2,
-                letterSpacing: "-0.025em",
-                marginBottom: "0.85rem",
-                color: "#ffffff",
-                textShadow: "0 2px 12px rgba(0, 0, 0, 0.5)",
+                lineHeight: 1.25,
+                letterSpacing: "-0.02em",
+                marginBottom: "0.75rem",
+                color: "var(--primary)",
               }}
             >
-              Find Trusted Local Services &amp; Verified Businesses in{" "}
-              <span style={{ color: "#84cc16" }}>
-                {selectedCity}
-              </span>
+              Find Trusted Services &amp; Verified Businesses in{" "}
+              <span style={{ color: "#65a30d" }}>{selectedCity}</span>
             </h1>
-
-            {/* Subtitle */}
-            <p
-              style={{
-                fontSize: "clamp(0.85rem, 1.8vw, 1.1rem)",
-                color: "#d7e6dc",
-                lineHeight: 1.55,
-                maxWidth: "700px",
-                margin: "0 auto clamp(1.2rem, 3vw, 2.2rem)",
-                textShadow: "0 1px 4px rgba(0, 0, 0, 0.5)",
-                fontWeight: 400,
-              }}
-            >
-              Direct 1-tap phone and WhatsApp access to verified hospitals, pure-veg restaurants, expert electricians, mechanics, and local stores. Zero middleman fees.
-            </p>
 
             {/* ── RESPONSIVE UNIFIED AUTO-SEARCH BAR WITH LIVE SUGGESTIONS ── */}
             <div ref={searchWrapRef} className="hero-search-wrapper">
@@ -540,58 +522,10 @@ function HomePageContent() {
               )}
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* ═══════════════════════════════════════════════════════════
-          2. STATS TRUST STRIP (DENSE & ELEGANT)
-          ═══════════════════════════════════════════════════════════ */}
-      <section
-        style={{
-          background: "#ffffff",
-          borderBottom: "1px solid var(--border)",
-          boxShadow: "var(--shadow-sm)",
-          padding: "1.25rem 0",
-        }}
-      >
-        <div className="container">
-          <div className="stats-grid">
-            <div>
-              <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "var(--primary)" }}>
-                1,500+
-              </div>
-              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-muted)" }}>
-                Verified Local Merchants
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "var(--primary)" }}>
-                12 Cities
-              </div>
-              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-muted)" }}>
-                Karnataka Statewide Network
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "var(--primary)" }}>
-                100% Direct
-              </div>
-              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-muted)" }}>
-                Phone &amp; WhatsApp Connectivity
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: "1.45rem", fontWeight: 800, color: "var(--primary-accent-hover)" }}>
-                ₹0 Commissions
-              </div>
-              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-muted)" }}>
-                Free for Citizens &amp; Visitors
-              </div>
-            </div>
-          </div>
+          {/* ── MULTI-BANNER EXPANDABLE HERO SLIDER ── */}
+          <HeroBannerSlider banners={heroBanners} loading={bannersLoading} />
+          <LocalBrandsMarquee />
         </div>
       </section>
 
@@ -646,16 +580,15 @@ function HomePageContent() {
                     style={{
                       fontSize: "0.79rem",
                       fontWeight: 700,
-                      color: isSelected ? "#044324" : "#1e293b",
-                      background: isSelected ? "#ecfccb" : "transparent",
-                      padding: isSelected ? "0.18rem 0.55rem" : "0.18rem 0.25rem",
-                      borderRadius: "999px",
+                      color: isSelected ? "#65a30d" : "#1e293b",
+                      background: "transparent",
+                      padding: "0.18rem 0.25rem",
                       lineHeight: 1.3,
                       display: "-webkit-box",
                       WebkitLineClamp: 2,
                       WebkitBoxOrient: "vertical",
                       overflow: "hidden",
-                      transition: "all 0.2s ease",
+                      transition: "color 0.2s ease",
                     }}
                   >
                     {cat.name}
@@ -882,11 +815,6 @@ function HomePageContent() {
                         zIndex: 2,
                       }}
                     >
-                      {biz.isFeatured && (
-                        <span className="badge-sponsor">
-                          <Award size={12} /> TOP PARTNER
-                        </span>
-                      )}
                       {biz.isVerified && (
                         <span className="badge-verified">
                           <ShieldCheck size={12} /> VERIFIED
@@ -1027,7 +955,7 @@ function HomePageContent() {
                         className="btn-whatsapp"
                         style={{ padding: "0.55rem", fontSize: "0.85rem" }}
                       >
-                        <MessageCircle size={14} /> WhatsApp
+                        <WhatsAppIcon size={14} /> WhatsApp
                       </a>
                     </div>
                   </div>
@@ -1039,190 +967,21 @@ function HomePageContent() {
       </section>
 
       {/* ═══════════════════════════════════════════════════════════
-          5. WHY CHOOSE VISHWAAS — TRUST PILLARS
-          ═══════════════════════════════════════════════════════════ */}
-      <section
-        id="about"
-        style={{
-          padding: "5rem 0",
-          background: "linear-gradient(180deg, #ffffff 0%, var(--surface-alt) 100%)",
-          borderTop: "1px solid var(--border)",
-        }}
-      >
-        <div className="container" style={{ maxWidth: "1080px", textAlign: "center" }}>
-          <span
-            style={{
-              fontSize: "0.78rem",
-              fontWeight: 800,
-              color: "var(--primary-accent-hover)",
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-            }}
-          >
-            WHY VISHWAAS
-          </span>
-          <h2 style={{ fontSize: "2rem", fontWeight: 800, color: "var(--primary)", marginTop: "0.35rem", marginBottom: "0.85rem" }}>
-            The Gold Standard for Local Business Discovery in Karnataka
-          </h2>
-          <p style={{ color: "var(--text-secondary)", fontSize: "1rem", lineHeight: 1.7, margin: "0 auto 3rem", maxWidth: "760px" }}>
-            Vishwaas connects citizens, tourists, and shoppers directly with verified local clinics, doctors, dining, home repair technicians, and stores across {selectedCity} and 12 Karnataka hubs.
-          </p>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: "1.5rem",
-              textAlign: "left",
-            }}
-          >
-            <div
-              style={{
-                background: "#ffffff",
-                padding: "1.75rem",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--border)",
-                boxShadow: "var(--shadow-sm)",
-              }}
-            >
-              <div
-                style={{
-                  width: "48px",
-                  height: "48px",
-                  borderRadius: "12px",
-                  background: "var(--primary-accent-light)",
-                  color: "var(--primary)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: "1rem",
-                }}
-              >
-                <Phone size={24} color="#044324" />
-              </div>
-              <h3 style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.45rem" }}>
-                100% Direct Contact
-              </h3>
-              <p style={{ fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.6, margin: 0 }}>
-                Instant phone call and direct WhatsApp chats with clinic doctors, mechanics, and store owners. No middleman call centers.
-              </p>
-            </div>
-
-            <div
-              style={{
-                background: "#ffffff",
-                padding: "1.75rem",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--border)",
-                boxShadow: "var(--shadow-sm)",
-              }}
-            >
-              <div
-                style={{
-                  width: "48px",
-                  height: "48px",
-                  borderRadius: "12px",
-                  background: "#ecfdf5",
-                  color: "#047857",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: "1rem",
-                }}
-              >
-                <ShieldCheck size={24} color="#047857" />
-              </div>
-              <h3 style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.45rem" }}>
-                Verified Physical Presence
-              </h3>
-              <p style={{ fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.6, margin: 0 }}>
-                Every listed business has a confirmed physical store, office, or clinic address in Karnataka cities. Zero ghost listings.
-              </p>
-            </div>
-
-            <div
-              style={{
-                background: "#ffffff",
-                padding: "1.75rem",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--border)",
-                boxShadow: "var(--shadow-sm)",
-              }}
-            >
-              <div
-                style={{
-                  width: "48px",
-                  height: "48px",
-                  borderRadius: "12px",
-                  background: "var(--primary-accent-light)",
-                  color: "var(--primary)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: "1rem",
-                }}
-              >
-                <Award size={24} color="#65a30d" />
-              </div>
-              <h3 style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.45rem" }}>
-                Zero Commission Fees
-              </h3>
-              <p style={{ fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.6, margin: 0 }}>
-                100% free for citizens to browse, dial, and visit. Local merchants keep 100% of their earnings with zero commission deductions.
-              </p>
-            </div>
-
-            <div
-              style={{
-                background: "#ffffff",
-                padding: "1.75rem",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--border)",
-                boxShadow: "var(--shadow-sm)",
-              }}
-            >
-              <div
-                style={{
-                  width: "48px",
-                  height: "48px",
-                  borderRadius: "12px",
-                  background: "#eff6ff",
-                  color: "#1e40af",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: "1rem",
-                }}
-              >
-                <MapPin size={24} color="#1e40af" />
-              </div>
-              <h3 style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.45rem" }}>
-                Multi-City Network
-              </h3>
-              <p style={{ fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.6, margin: 0 }}>
-                Covers Shivamogga, Bengaluru, Mysuru, Hubballi-Dharwad, Mangaluru, Belagavi, Davanagere, Ballari, and Tumakuru.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════
           6. MERCHANT ONBOARDING WHATSAPP BANNER
           ═══════════════════════════════════════════════════════════ */}
-      <section style={{ padding: "4rem 0", background: "var(--bg)" }}>
-        <div className="container" style={{ maxWidth: "1080px" }}>
+      <section style={{ padding: "2rem 0 2.5rem", background: "var(--bg)" }}>
+        <div className="container">
           <div
             style={{
               background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)",
-              borderRadius: "var(--radius-lg)",
-              padding: "3.5rem 2rem",
+              borderRadius: "var(--radius-md)",
+              padding: "1.35rem 2.25rem",
               color: "#ffffff",
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: "2rem",
+              gap: "1.25rem",
               boxShadow: "var(--shadow-lg)",
               position: "relative",
               overflow: "hidden",
@@ -1234,8 +993,8 @@ function HomePageContent() {
                 position: "absolute",
                 top: 0,
                 right: 0,
-                width: "350px",
-                height: "350px",
+                width: "320px",
+                height: "320px",
                 borderRadius: "50%",
                 background: "radial-gradient(circle, rgba(132, 204, 22, 0.2) 0%, transparent 70%)",
                 filter: "blur(40px)",
@@ -1243,29 +1002,29 @@ function HomePageContent() {
               }}
             />
 
-            <div style={{ maxWidth: "620px", position: "relative", zIndex: 2 }}>
+            <div style={{ flex: "1 1 520px", maxWidth: "780px", position: "relative", zIndex: 2 }}>
               <div
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: "0.45rem",
-                  padding: "0.25rem 0.8rem",
+                  gap: "0.4rem",
+                  padding: "0.18rem 0.65rem",
                   background: "rgba(255,255,255,0.1)",
                   borderRadius: "var(--radius-full)",
-                  fontSize: "0.78rem",
+                  fontSize: "0.7rem",
                   color: "#d9f99d",
                   fontWeight: 800,
-                  marginBottom: "1rem",
+                  marginBottom: "0.45rem",
                 }}
               >
-                <Award size={14} color="#84cc16" /> FOR LOCAL BUSINESSES IN {selectedCity.toUpperCase()}
+                <Award size={12} color="#84cc16" /> FOR LOCAL BUSINESSES IN {selectedCity.toUpperCase()}
               </div>
 
-              <h2 style={{ fontSize: "clamp(1.6rem, 3.5vw, 2.3rem)", fontWeight: 800, lineHeight: 1.25, marginBottom: "0.75rem" }}>
+              <h2 style={{ fontSize: "clamp(1.2rem, 2.2vw, 1.6rem)", fontWeight: 800, lineHeight: 1.22, marginBottom: "0.3rem" }}>
                 Grow Your Business with Vishwaas Verified Listing
               </h2>
 
-              <p style={{ color: "#c4d9cb", fontSize: "0.98rem", lineHeight: 1.65 }}>
+              <p style={{ color: "#c4d9cb", fontSize: "0.85rem", lineHeight: 1.45, margin: 0 }}>
                 Get discovered by thousands of local residents and visitors looking for your services every day. WhatsApp onboarding takes less than 3 minutes.
               </p>
             </div>
@@ -1277,17 +1036,17 @@ function HomePageContent() {
                 rel="noopener noreferrer"
                 className="btn-primary"
                 style={{
-                  padding: "1rem 2rem",
-                  fontSize: "1.05rem",
+                  padding: "0.72rem 1.45rem",
+                  fontSize: "0.92rem",
                   borderRadius: "var(--radius-sm)",
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: "0.6rem",
+                  gap: "0.5rem",
                 }}
               >
-                <MessageCircle size={20} />
+                <WhatsAppIcon size={18} />
                 <span>List on WhatsApp</span>
-                <ArrowRight size={18} />
+                <ArrowRight size={16} />
               </a>
             </div>
           </div>

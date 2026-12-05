@@ -74,7 +74,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     `Direct phone & WhatsApp contact for ${business.name} in ${area}, ${city}. Phone: ${phone}. Verified ${category} listing with full address, operating hours, and zero middleman fees.`;
 
   const canonicalUrl = `${SITE_URL}/business/${business.slug}`;
-  const coverImage = business.media?.coverImage || business.media?.logo;
+  const businessLogo = business.media?.logo || business.media?.coverImage || "/icon.png";
 
   return {
     title,
@@ -93,6 +93,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: {
       canonical: canonicalUrl,
     },
+    ...(business.media?.logo
+      ? {
+          icons: {
+            icon: [{ url: business.media.logo }],
+            apple: [{ url: business.media.logo }],
+            shortcut: business.media.logo,
+          },
+        }
+      : {}),
     openGraph: {
       title: `${business.name} | Verified Local Listing — Vishwaas`,
       description,
@@ -100,29 +109,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: "Vishwaas",
       locale: "en_IN",
       type: "website",
-      images: coverImage
-        ? [
-            {
-              url: coverImage,
-              width: 1200,
-              height: 630,
-              alt: `${business.name} storefront in ${area}`,
-            },
-          ]
-        : [
-            {
-              url: "/og-image.png",
-              width: 1200,
-              height: 630,
-              alt: `${business.name} on Vishwaas`,
-            },
-          ],
+      images: [
+        {
+          url: businessLogo,
+          width: 800,
+          height: 800,
+          alt: `${business.name} logo`,
+        },
+      ],
     },
     twitter: {
-      card: "summary_large_image",
+      card: "summary",
       title: `${business.name} - ${area}, ${city}`,
       description,
-      images: coverImage ? [coverImage] : ["/og-image.png"],
+      images: [businessLogo],
     },
     robots: {
       index: true,

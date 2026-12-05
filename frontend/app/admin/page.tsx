@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
@@ -80,14 +80,33 @@ import {
   Home,
   ChevronLeft,
   ChevronRight,
+  ArrowUpDown,
+  Download,
+  ChevronDown,
+  Table2,
 } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 type NavTab =
   | "dashboard"
   | "businesses"
   | "categories"
+  | "banners"
+  | "local-brands"
   | "activity-logs"
   | "settings";
+
+const BANNER_COLOR_PRESETS = [
+  { hex: "none", label: "None (Original Image)" },
+  { hex: "#044324", label: "Vishwaas Forest" },
+  { hex: "#065f46", label: "Deep Pine" },
+  { hex: "#047857", label: "Emerald Green" },
+  { hex: "#14532d", label: "Dark Leaf" },
+  { hex: "#15803d", label: "Meadow Green" },
+  { hex: "#3f6212", label: "Olive Lime" },
+  { hex: "#022c17", label: "Deep Canopy" },
+];
 
 const CATEGORY_ICON_OPTIONS = [
   { id: "Zap", label: "Energy & Electrical", Icon: Zap },
@@ -477,6 +496,13 @@ export default function AdminPage() {
 
   useEffect(() => {
     setMounted(true);
+    if (typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      const validTabs: NavTab[] = ["dashboard", "businesses", "categories", "banners", "activity-logs", "settings"];
+      if (tabParam && validTabs.includes(tabParam as NavTab)) {
+        setActiveTab(tabParam as NavTab);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -531,6 +557,128 @@ export default function AdminPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [apiOfflineMsg, setApiOfflineMsg] = useState("");
   const [activityRoleFilter, setActivityRoleFilter] = useState<"all" | "admin" | "business">("all");
+  const [exportMenuOpen, setExportMenuOpen] = useState<"businesses" | "activity-logs" | null>(null);
+
+  const exportTableToCsv = (filename: string, headers: string[], rows: (string | number)[][]) => {
+    const escapeCell = (val: string | number) => {
+      const str = String(val ?? "");
+      if (/[",\n\r]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+    const csvLines = [headers.map(escapeCell).join(","), ...rows.map((r) => r.map(escapeCell).join(","))];
+    const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${filename}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportTableToPdf = (
+    title: string,
+    subtitle: string,
+    filename: string,
+    headers: string[],
+    rows: (string | number)[][]
+  ) => {
+    const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    doc.setFontSize(15);
+    doc.setTextColor(4, 67, 36);
+    doc.text(`Vishwaas — ${title}`, 36, 36);
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`${subtitle} • Generated ${new Date().toLocaleString()}`, 36, 52);
+
+    autoTable(doc, {
+      startY: 64,
+      head: [headers],
+      body: rows.map((r) => r.map((c) => String(c ?? ""))),
+      theme: "grid",
+      styles: { fontSize: 8, cellPadding: 5, textColor: [15, 23, 42] },
+      headStyles: { fillColor: [4, 67, 36], textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: [248, 250, 248] },
+      margin: { left: 36, right: 36, bottom: 30 },
+    });
+
+    doc.save(`${filename}.pdf`);
+  };
+
+  const handleExportBusinesses = (format: "csv" | "pdf") => {
+    setExportMenuOpen(null);
+    const headers = [
+      "Business Name",
+      "City",
+      "Area / Locality",
+      "Category",
+      "Subcategory",
+      "Phone",
+      "Email",
+      "Plan",
+      "Status",
+      "Joining Date",
+      "Expiry Date",
+    ];
+    const rows = allBusinesses.map((b) => {
+      const subStyle = getSubscriptionHighlight(b.subscription);
+      return [
+        b.name || "",
+        b.location?.city || "",
+        b.location?.area || "",
+        b.categoryName || "",
+        b.subcategory || "",
+        b.contact?.phone || "",
+        b.contact?.email || "",
+        b.subscription?.planDuration || "1 year",
+        subStyle.status,
+        formatDate(b.subscription?.registeredDate || b.createdAt),
+        formatDate(b.subscription?.expiryDate),
+      ];
+    });
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === "csv") {
+      exportTableToCsv(`vishwaas-businesses-${stamp}`, headers, rows);
+    } else {
+      exportTableToPdf(
+        "Directory Business Listings",
+        `${rows.length} businesses`,
+        `vishwaas-businesses-${stamp}`,
+        headers,
+        rows
+      );
+    }
+  };
+
+  const handleExportActivityLogs = (format: "csv" | "pdf") => {
+    setExportMenuOpen(null);
+    const filteredLogs = activityLogs.filter((log) =>
+      activityRoleFilter === "all" ? true : log.actorRole === activityRoleFilter
+    );
+    const headers = ["When (IST)", "Who", "Role", "Action", "What Was Done"];
+    const rows = filteredLogs.map((log) => [
+      formatDateTime(log.createdAt || log.timestamp),
+      log.actorName || (log.actorRole === "business" ? "Business Owner" : "Super Admin"),
+      log.actorRole === "business" ? "Business" : "Super Admin",
+      log.action || "",
+      log.summary || "",
+    ]);
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === "csv") {
+      exportTableToCsv(`vishwaas-activity-logs-${stamp}`, headers, rows);
+    } else {
+      exportTableToPdf(
+        "Super Admin & Business Activity Logs",
+        `${rows.length} entries (${activityRoleFilter})`,
+        `vishwaas-activity-logs-${stamp}`,
+        headers,
+        rows
+      );
+    }
+  };
 
   // Dashboard Stats & Lists
   const [stats, setStats] = useState<any | null>(null);
@@ -575,6 +723,28 @@ export default function AdminPage() {
   const [editCatSubcategories, setEditCatSubcategories] = useState<string[]>([]);
   const [savingCat, setSavingCat] = useState(false);
 
+  // Hero Banners State
+  const [bannersList, setBannersList] = useState<any[]>([]);
+  const [showAddBannerModal, setShowAddBannerModal] = useState(false);
+  const [editingBanner, setEditingBanner] = useState<any | null>(null);
+  const [bannerTitle, setBannerTitle] = useState("");
+  const [bannerSubtitle, setBannerSubtitle] = useState("");
+  const [bannerImage, setBannerImage] = useState("");
+  const [bannerAccentColor, setBannerAccentColor] = useState("#044324");
+  const [bannerLinkUrl, setBannerLinkUrl] = useState("");
+  const [bannerIsActive, setBannerIsActive] = useState(true);
+  const [bannerBizSearch, setBannerBizSearch] = useState("");
+  const [bannerBizOptions, setBannerBizOptions] = useState<any[]>([]);
+  const [uploadingBannerImg, setUploadingBannerImg] = useState(false);
+  const [savingBanner, setSavingBanner] = useState(false);
+  const [isOrderingBanners, setIsOrderingBanners] = useState(false);
+  const [orderedBannersDraft, setOrderedBannersDraft] = useState<any[]>([]);
+  const [pickedBannerIdx, setPickedBannerIdx] = useState<number | null>(null);
+  const [draggedBannerIdx, setDraggedBannerIdx] = useState<number | null>(null);
+  const [savingBannerOrder, setSavingBannerOrder] = useState(false);
+  const bannerLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bannerLongPressTriggered = useRef(false);
+
   // Settings Tab State
   const [settingWhatsApp, setSettingWhatsApp] = useState("+91 94481 00001");
   const [settingEmail, setSettingEmail] = useState("contact@shimogaservice.com");
@@ -586,21 +756,38 @@ export default function AdminPage() {
   const [settingGeneralSaved, setSettingGeneralSaved] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  // Direct Creation Modal State
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showAddOptionalDetails, setShowAddOptionalDetails] = useState(false);
-  const [submittingBiz, setSubmittingBiz] = useState(false);
-  const [newBizProfile, setNewBizProfile] = useState<BusinessProfileData>(() =>
-    createEmptyBusinessProfileData()
-  );
-  const [newBizPlan, setNewBizPlan] = useState<"1 year" | "6 months" | "1 month">("1 year");
-  const [newBizFeatured, setNewBizFeatured] = useState(true);
-  const [newBizVerified, setNewBizVerified] = useState(true);
+  // Dynamic Subscription Plans State
+  const [subscriptionPlans, setSubscriptionPlans] = useState<any[]>([]);
+  const [planDurationValue, setPlanDurationValue] = useState<string>("1");
+  const [planDurationUnit, setPlanDurationUnit] = useState<"month" | "year">("month");
+  const [planPriceInput, setPlanPriceInput] = useState<string>("");
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [savingPlan, setSavingPlan] = useState(false);
 
-  // Direct Creation Media & Images State
-  const [newBizCoverImage, setNewBizCoverImage] = useState("");
-  const [newBizLogo, setNewBizLogo] = useState("");
-  const [newBizGallery, setNewBizGallery] = useState<string[]>([]);
+  // Backup, Import & Clear Data State
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importFileName, setImportFileName] = useState("");
+  const [importPreviewList, setImportPreviewList] = useState<any[]>([]);
+  const [importMode, setImportMode] = useState<"skip" | "upsert">("skip");
+  const [importingBiz, setImportingBiz] = useState(false);
+  const [showClearDataModal, setShowClearDataModal] = useState(false);
+  const [clearTargets, setClearTargets] = useState<string[]>([]);
+  const [clearWarningStage, setClearWarningStage] = useState<0 | 1 | 2>(0);
+  const [clearConfirmText, setClearConfirmText] = useState("");
+  const [clearingData, setClearingData] = useState(false);
+
+  // Local Brands Marquee State
+  const [localBrandsList, setLocalBrandsList] = useState<any[]>([]);
+  const [showLocalBrandModal, setShowLocalBrandModal] = useState(false);
+  const [editingLocalBrand, setEditingLocalBrand] = useState<any | null>(null);
+  const [brandName, setBrandName] = useState("");
+  const [brandLogo, setBrandLogo] = useState("");
+  const [brandLinkUrl, setBrandLinkUrl] = useState("");
+  const [brandCities, setBrandCities] = useState<string[]>([]);
+  const [brandBizSearch, setBrandBizSearch] = useState("");
+  const [uploadingBrandLogo, setUploadingBrandLogo] = useState(false);
+  const [savingBrand, setSavingBrand] = useState(false);
 
   // Unified Edit Business Modal State (Details, Images, Credentials, Subscription & Renew)
   const [editModalBiz, setEditModalBiz] = useState<any | null>(null);
@@ -623,21 +810,6 @@ export default function AdminPage() {
   const [renewCustomUnit, setRenewCustomUnit] = useState<"days" | "months" | "years">("months");
   const [renewCustomAmount, setRenewCustomAmount] = useState<string>("2499");
   const [submittingRenew, setSubmittingRenew] = useState(false);
-
-  // Assigned Owner / Account Login Credentials State
-  const [newOwnerName, setNewOwnerName] = useState("");
-  const [newOwnerEmail, setNewOwnerEmail] = useState("");
-  const [newOwnerPassword, setNewOwnerPassword] = useState("");
-  const [newOwnerPhone, setNewOwnerPhone] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [copiedSuccess, setCopiedSuccess] = useState(false);
-  const [createdCredentials, setCreatedCredentials] = useState<{
-    businessName: string;
-    ownerName: string;
-    email: string;
-    temporaryPassword: string;
-    role: "admin" | "business";
-  } | null>(null);
 
   // Manage existing business credentials modal state
   const [editOwnerName, setEditOwnerName] = useState("");
@@ -703,25 +875,6 @@ export default function AdminPage() {
     } finally {
       setUploadingMediaCount((c) => Math.max(0, c - 1));
     }
-  };
-
-  const resetAddBizForm = () => {
-    setNewBizProfile(
-      createEmptyBusinessProfileData(
-        categoriesList[0]?._id || "",
-        cities[0]?.name || "Shivamogga"
-      )
-    );
-    setNewBizCoverImage("");
-    setNewBizLogo("");
-    setNewBizGallery([]);
-    setNewOwnerName("");
-    setNewOwnerEmail("");
-    setNewOwnerPassword("");
-    setNewOwnerPhone("");
-    setShowPassword(false);
-    setShowAddOptionalDetails(false);
-    setCreatedCredentials(null);
   };
 
   const handleBackgroundLoadError = (err: any) => {
@@ -793,12 +946,327 @@ export default function AdminPage() {
           String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
         );
         setCategoriesList(sorted);
-        if (sorted.length > 0) {
-          setNewBizProfile((prev) => (prev.category ? prev : { ...prev, category: sorted[0]._id }));
-        }
       }
     } catch (err) {
       handleBackgroundLoadError(err);
+    }
+  };
+
+  // Load Hero Banners
+  const loadBanners = async () => {
+    try {
+      const res = await adminAPI.getBanners();
+      if (res.success && Array.isArray(res.data)) {
+        setApiOfflineMsg("");
+        setBannersList(res.data);
+      }
+    } catch (err) {
+      handleBackgroundLoadError(err);
+    }
+  };
+
+  // Load Local Brands
+  const loadLocalBrands = async () => {
+    try {
+      const res = await adminAPI.getLocalBrands();
+      if (res.success && Array.isArray(res.data)) {
+        setLocalBrandsList(res.data);
+      }
+    } catch (err) {
+      handleBackgroundLoadError(err);
+    }
+  };
+
+  const openAddLocalBrandModal = () => {
+    setEditingLocalBrand(null);
+    setBrandName("");
+    setBrandLogo("");
+    setBrandLinkUrl("");
+    setBrandCities(cities.length > 0 ? [cities[0].name] : []);
+    setBrandBizSearch("");
+    setShowLocalBrandModal(true);
+  };
+
+  const openEditLocalBrandModal = (brand: any) => {
+    setEditingLocalBrand(brand);
+    setBrandName(brand.name || "");
+    setBrandLogo(brand.logo || "");
+    setBrandLinkUrl(brand.linkUrl || "");
+    setBrandCities(Array.isArray(brand.cities) ? [...brand.cities] : []);
+    setBrandBizSearch("");
+    setShowLocalBrandModal(true);
+  };
+
+  const handleBrandLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      showNotice("warning", "File Too Large", "Please choose an image under 25MB.");
+      return;
+    }
+    setUploadingBrandLogo(true);
+    try {
+      const res = await uploadAPI.uploadSingle(file, "local-brands");
+      if (res.url) setBrandLogo(res.url);
+    } catch (err: any) {
+      showNotice("danger", "Upload Failed", err.message || "Failed to upload brand logo.");
+    } finally {
+      setUploadingBrandLogo(false);
+    }
+  };
+
+  const handleSaveLocalBrand = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!brandName.trim()) {
+      showNotice("warning", "Brand Name Required", "Please enter the brand name.");
+      return;
+    }
+    if (!brandLogo.trim()) {
+      showNotice("warning", "Brand Logo Required", "Please upload a brand logo image.");
+      return;
+    }
+    setSavingBrand(true);
+    try {
+      if (editingLocalBrand?._id) {
+        await adminAPI.updateLocalBrand(editingLocalBrand._id, {
+          name: brandName.trim(),
+          logo: brandLogo.trim(),
+          linkUrl: brandLinkUrl.trim(),
+          cities: brandCities,
+        });
+      } else {
+        await adminAPI.createLocalBrand({
+          name: brandName.trim(),
+          logo: brandLogo.trim(),
+          linkUrl: brandLinkUrl.trim(),
+          cities: brandCities,
+        });
+      }
+      setShowLocalBrandModal(false);
+      await loadLocalBrands();
+    } catch (err: any) {
+      showNotice("danger", "Save Failed", err.message || "Failed to save local brand.");
+    } finally {
+      setSavingBrand(false);
+    }
+  };
+
+  const handleDeleteLocalBrand = (brand: any) => {
+    showConfirm({
+      tone: "danger",
+      title: "Delete Local Brand?",
+      message: `Remove "${brand.name}" from the homepage Local Brands marquee?`,
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        setNoticeDialog(null);
+        try {
+          await adminAPI.deleteLocalBrand(brand._id);
+          await loadLocalBrands();
+        } catch (err: any) {
+          showNotice("danger", "Delete Failed", err.message || "Failed to delete local brand.");
+        }
+      },
+    });
+  };
+
+  // Load Dynamic Subscription Plans
+  const loadSubscriptionPlans = async () => {
+    try {
+      const res = await adminAPI.getSubscriptionPlans();
+      if (res.success && Array.isArray(res.data)) {
+        setSubscriptionPlans(res.data);
+      }
+    } catch (err) {
+      handleBackgroundLoadError(err);
+    }
+  };
+
+  const handleAddSubscriptionPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const durationValue = parseInt(planDurationValue, 10);
+    const price = Number(planPriceInput);
+    if (!durationValue || durationValue < 1) {
+      showNotice("warning", "Invalid Duration", "Enter a duration number of at least 1.");
+      return;
+    }
+    if (planPriceInput.trim() === "" || Number.isNaN(price) || price < 0) {
+      showNotice("warning", "Invalid Price", "Enter a valid subscription price in rupees.");
+      return;
+    }
+    setSavingPlan(true);
+    try {
+      const res = editingPlanId
+        ? await adminAPI.updateSubscriptionPlan(editingPlanId, {
+            durationValue,
+            durationUnit: planDurationUnit,
+            price,
+          })
+        : await adminAPI.createSubscriptionPlan({
+            durationValue,
+            durationUnit: planDurationUnit,
+            price,
+          });
+      if (res.success) {
+        setEditingPlanId(null);
+        setPlanDurationValue("1");
+        setPlanDurationUnit("month");
+        setPlanPriceInput("");
+        await loadSubscriptionPlans();
+      }
+    } catch (err: any) {
+      showNotice("danger", editingPlanId ? "Update Plan Failed" : "Add Plan Failed", err.message || "Failed to save subscription plan.");
+    } finally {
+      setSavingPlan(false);
+    }
+  };
+
+  const handleDeleteSubscriptionPlan = (plan: any) => {
+    const label = `${plan.durationValue} ${plan.durationUnit === "year" ? (plan.durationValue === 1 ? "Year" : "Years") : (plan.durationValue === 1 ? "Month" : "Months")} (₹${Number(plan.price).toLocaleString()})`;
+    showConfirm({
+      tone: "danger",
+      title: "Delete Subscription Plan?",
+      message: `Remove plan "${label}"? Existing businesses on this plan will keep their current expiry, and it will be removed from the Add Business dropdown.`,
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        setNoticeDialog(null);
+        try {
+          await adminAPI.deleteSubscriptionPlan(plan._id);
+          await loadSubscriptionPlans();
+        } catch (err: any) {
+          showNotice("danger", "Delete Plan Failed", err.message || "Failed to remove plan.");
+        }
+      },
+    });
+  };
+
+  // Backup, Import & Clear Data Handlers
+  const handleDownloadBusinessBackup = async () => {
+    setDownloadingBackup(true);
+    try {
+      const res = await adminAPI.backupBusinesses();
+      const payload = res?.data;
+      if (!payload || !Array.isArray(payload.businesses)) {
+        throw new Error(res?.message || "Failed to generate backup payload.");
+      }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `vishwaas-businesses-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      await loadActivityLogs();
+      showNotice(
+        "success",
+        "Backup Saved & Downloaded",
+        `Exported ${payload.count} business listing(s) to your downloads folder and saved a server copy at ${res.backupPath || "backend/backups/vishwaas-businesses-backup.json"}.`
+      );
+    } catch (err: any) {
+      showNotice("danger", "Backup Failed", err.message || "Could not export business backup.");
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
+  const handleImportFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const list = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.businesses)
+          ? parsed.businesses
+          : Array.isArray(parsed?.data?.businesses)
+            ? parsed.data.businesses
+            : Array.isArray(parsed?.data)
+              ? parsed.data
+              : null;
+      if (!list || list.length === 0) {
+        showNotice("warning", "No Businesses Found", "The selected JSON file does not contain any valid business records.");
+        return;
+      }
+      setImportFileName(file.name);
+      setImportPreviewList(list);
+    } catch {
+      showNotice("danger", "Invalid JSON File", "Could not parse the selected file. Please select a valid Vishwaas JSON backup file.");
+    }
+  };
+
+  const handleImportBusinessesSubmit = async () => {
+    if (importPreviewList.length === 0) {
+      showNotice("warning", "Select Backup File", "Choose a JSON backup file with business records first.");
+      return;
+    }
+    setImportingBiz(true);
+    try {
+      const res = await adminAPI.importBusinesses(importPreviewList, importMode);
+      setShowImportModal(false);
+      setImportFileName("");
+      setImportPreviewList([]);
+      await Promise.all([
+        loadAllBusinesses(),
+        loadCategories(),
+        refreshCities(),
+        loadAdminDashboard(),
+        loadActivityLogs(),
+      ]);
+      showNotice(
+        "success",
+        "Businesses Imported",
+        res.message || `Import complete: ${res.created || 0} added, ${res.updated || 0} updated, ${res.skipped || 0} skipped.`
+      );
+    } catch (err: any) {
+      showNotice("danger", "Import Failed", err.message || "Failed to import businesses from backup.");
+    } finally {
+      setImportingBiz(false);
+    }
+  };
+
+  const openClearDataModal = () => {
+    setClearTargets([]);
+    setClearWarningStage(0);
+    setClearConfirmText("");
+    setShowClearDataModal(true);
+  };
+
+  const toggleClearTarget = (key: string) => {
+    setClearTargets((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
+
+  const handleExecuteClearData = async () => {
+    if (clearTargets.length === 0 || clearConfirmText.trim().toUpperCase() !== "CLEAR") return;
+    setClearingData(true);
+    try {
+      const res = await adminAPI.clearData(clearTargets);
+      setShowClearDataModal(false);
+      setClearTargets([]);
+      setClearWarningStage(0);
+      setClearConfirmText("");
+      await Promise.all([
+        loadAdminDashboard(),
+        loadAllBusinesses(),
+        loadCategories(),
+        refreshCities(),
+        loadBanners(),
+        loadActivityLogs(),
+      ]);
+      showNotice(
+        "success",
+        "Selected Data Cleared",
+        res.message || "Selected sections have been cleared and logged."
+      );
+    } catch (err: any) {
+      showNotice("danger", "Clear Data Failed", err.message || "Failed to clear selected data.");
+    } finally {
+      setClearingData(false);
     }
   };
 
@@ -809,6 +1277,9 @@ export default function AdminPage() {
       loadAllBusinesses();
       loadActivityLogs();
       loadCategories();
+      loadBanners();
+      loadSubscriptionPlans();
+      loadLocalBrands();
     }
   }, [user]);
 
@@ -1124,6 +1595,171 @@ export default function AdminPage() {
     });
   };
 
+  const loadBannerBizOptions = async () => {
+    try {
+      const res = await adminAPI.getBusinesses({ limit: 500 });
+      if (res.success && Array.isArray(res.data)) {
+        setBannerBizOptions(res.data);
+      }
+    } catch {
+      // fallback to currently loaded allBusinesses
+    }
+  };
+
+  const openAddBannerModal = () => {
+    setEditingBanner(null);
+    setBannerTitle("");
+    setBannerSubtitle("");
+    setBannerImage("");
+    setBannerAccentColor("#044324");
+    setBannerLinkUrl("");
+    setBannerBizSearch("");
+    setBannerIsActive(true);
+    setShowAddBannerModal(true);
+    loadBannerBizOptions();
+  };
+
+  const openEditBannerModal = (banner: any) => {
+    setEditingBanner(banner);
+    setBannerTitle(banner.title || "");
+    setBannerSubtitle(banner.subtitle || "");
+    setBannerImage(banner.image || "");
+    setBannerAccentColor(banner.accentColor || "#044324");
+    setBannerLinkUrl(banner.linkUrl || "");
+    setBannerBizSearch("");
+    setBannerIsActive(banner.isActive !== false);
+    setShowAddBannerModal(true);
+    loadBannerBizOptions();
+  };
+
+  const handleBannerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingBannerImg(true);
+    try {
+      const res = await uploadAPI.uploadSingle(file, "banners");
+      if (res.success && res.url) {
+        setBannerImage(res.url);
+      }
+    } catch (err: any) {
+      showNotice("danger", "Upload Failed", err.message || "Failed to upload banner image.");
+    } finally {
+      setUploadingBannerImg(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleSaveBanner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bannerImage.trim()) {
+      showNotice("warning", "Missing Banner Image", "Please upload an image for the hero banner.");
+      return;
+    }
+
+    const payload = {
+      title: bannerTitle.trim(),
+      subtitle: bannerSubtitle.trim(),
+      badgeText: "Vishwaas Verified",
+      image: bannerImage.trim(),
+      accentColor: bannerAccentColor || "#044324",
+      linkUrl: bannerLinkUrl.trim(),
+      isActive: bannerIsActive,
+    };
+
+    const bannerLabel = payload.title ? ` "${payload.title}"` : "";
+    setSavingBanner(true);
+    try {
+      if (editingBanner?._id) {
+        await adminAPI.updateBanner(editingBanner._id, payload);
+        showNotice("success", "Banner Updated", `Hero banner${bannerLabel} updated successfully.`);
+      } else {
+        await adminAPI.createBanner(payload);
+        showNotice("success", "Banner Added", `Hero banner${bannerLabel} added to the homepage slider.`);
+      }
+      setShowAddBannerModal(false);
+      setEditingBanner(null);
+      await loadBanners();
+    } catch (err: any) {
+      showNotice("danger", "Save Banner Failed", err.message || "Failed to save hero banner.");
+    } finally {
+      setSavingBanner(false);
+    }
+  };
+
+  const handleDeleteBanner = (banner: any) => {
+    const label = banner.title ? `"${banner.title}"` : "this hero banner";
+    showConfirm({
+      tone: "danger",
+      title: "Delete Hero Banner?",
+      message: `Are you sure you want to permanently remove ${label} from the homepage hero slider?`,
+      confirmLabel: "Delete Banner",
+      onConfirm: async () => {
+        try {
+          await adminAPI.deleteBanner(banner._id);
+          await loadBanners();
+          showNotice("success", "Banner Removed", `Hero banner ${banner.title ? `"${banner.title}" ` : ""}was deleted.`);
+        } catch (err: any) {
+          showNotice("danger", "Delete Banner Failed", err.message || "Failed to delete banner.");
+        }
+      },
+    });
+  };
+
+  const startOrderingBanners = () => {
+    setOrderedBannersDraft([...bannersList]);
+    setPickedBannerIdx(null);
+    setDraggedBannerIdx(null);
+    setIsOrderingBanners(true);
+  };
+
+  const cancelOrderingBanners = () => {
+    setIsOrderingBanners(false);
+    setOrderedBannersDraft([]);
+    setPickedBannerIdx(null);
+    setDraggedBannerIdx(null);
+  };
+
+  const moveDraftBanner = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx) return;
+    setOrderedBannersDraft((prev) => {
+      if (fromIdx < 0 || toIdx < 0 || fromIdx >= prev.length || toIdx >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const clearLongPressTimer = () => {
+    if (bannerLongPressTimer.current) {
+      clearTimeout(bannerLongPressTimer.current);
+      bannerLongPressTimer.current = null;
+    }
+  };
+
+  const handleSaveBannerOrder = async () => {
+    const orderedIds = orderedBannersDraft.map((b) => b._id).filter(Boolean);
+    if (orderedIds.length === 0) return;
+    setSavingBannerOrder(true);
+    try {
+      const res = await adminAPI.reorderBanners(orderedIds);
+      if (res.success && Array.isArray(res.data)) {
+        setBannersList(res.data);
+      } else {
+        await loadBanners();
+      }
+      setIsOrderingBanners(false);
+      setOrderedBannersDraft([]);
+      setPickedBannerIdx(null);
+      setDraggedBannerIdx(null);
+      showNotice("success", "Banner Order Saved", "Homepage hero banner slide order updated.");
+    } catch (err: any) {
+      showNotice("danger", "Reorder Failed", err.message || "Failed to save banner order.");
+    } finally {
+      setSavingBannerOrder(false);
+    }
+  };
+
   const handleSaveGeneralSettings = (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
@@ -1167,90 +1803,6 @@ export default function AdminPage() {
       }
     } catch (err: any) {
       setSettingPasswordError(err.message || "Failed to change password.");
-    }
-  };
-
-  const handleAdminCreateBusiness = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBizProfile.name.trim()) {
-      showNotice("warning", "Business Name Required", "Please enter the business name.");
-      return;
-    }
-    if (!newBizProfile.phone.trim()) {
-      showNotice("warning", "Phone Required", "Business contact phone number is required.");
-      return;
-    }
-    if (!newOwnerEmail.trim()) {
-      showNotice("warning", "Email Required", "Merchant owner login email is required.");
-      return;
-    }
-    if (!newOwnerPassword.trim() || newOwnerPassword.trim().length < 6) {
-      showNotice("warning", "Invalid Password", "Merchant owner password credential must be at least 6 characters.");
-      return;
-    }
-
-    setSubmittingBiz(true);
-    try {
-      const selectedCatObj = categoriesList.find(
-        (c) => c._id === newBizProfile.category || c.slug === newBizProfile.category
-      );
-      const res = await adminAPI.createBusiness({
-        name: newBizProfile.name.trim(),
-        category: newBizProfile.category,
-        categoryName: selectedCatObj ? selectedCatObj.name : "Local Business",
-        subcategory: newBizProfile.subcategory.trim() || undefined,
-        city: newBizProfile.city,
-        area: newBizProfile.area.trim() || "Central",
-        pincode: newBizProfile.pincode.trim() || "577201",
-        googleMapUrl: newBizProfile.googleMapUrl.trim(),
-        address: newBizProfile.address.trim() || `${newBizProfile.area}, ${newBizProfile.city}`,
-        phone: newBizProfile.phone.trim(),
-        alternatePhone: newBizProfile.alternatePhone.trim(),
-        whatsapp: newBizProfile.whatsapp.trim() || newBizProfile.phone.trim(),
-        email: newBizProfile.email.trim() || newOwnerEmail.trim(),
-        website: newBizProfile.website.trim(),
-        tagline: newBizProfile.tagline.trim(),
-        description: newBizProfile.description.trim(),
-        services: newBizProfile.services,
-        amenities: newBizProfile.amenities,
-        tags: newBizProfile.tags,
-        workingHours: newBizProfile.workingHours.filter((h) => h.day.trim()),
-        planDuration: newBizPlan,
-        isFeatured: newBizFeatured,
-        isVerified: newBizVerified,
-        // Images & Media
-        coverImage: newBizCoverImage.trim() || undefined,
-        logo: newBizLogo.trim() || undefined,
-        gallery: newBizGallery.filter(Boolean),
-        // Assigned Account Credentials
-        ownerName: newOwnerName.trim() || newBizProfile.name.trim(),
-        ownerEmail: newOwnerEmail.trim(),
-        ownerPassword: newOwnerPassword.trim(),
-        ownerPhone: newOwnerPhone.trim() || newBizProfile.phone.trim(),
-        ownerRole: "business",
-      });
-
-      if (res.success && res.ownerCredentials) {
-        setCreatedCredentials({
-          businessName: res.data?.name || newBizProfile.name,
-          ownerName: res.ownerCredentials.name,
-          email: res.ownerCredentials.email,
-          temporaryPassword: res.ownerCredentials.temporaryPassword,
-          role: res.ownerCredentials.role === "admin" ? "admin" : "business",
-        });
-      } else {
-        const addedBizName = newBizProfile.name;
-        setShowAddModal(false);
-        resetAddBizForm();
-        showNotice("success", "Business Published", `Business "${addedBizName}" was added and published successfully.`);
-      }
-
-      await loadAdminDashboard();
-      await loadAllBusinesses();
-    } catch (err: any) {
-      showNotice("danger", "Create Business Failed", err.message || "Failed to create listing.");
-    } finally {
-      setSubmittingBiz(false);
     }
   };
 
@@ -1299,6 +1851,9 @@ export default function AdminPage() {
           whatsapp: editBizProfile.whatsapp.trim() || editBizProfile.phone.trim(),
           email: editBizProfile.email.trim(),
           website: editBizProfile.website.trim(),
+          facebook: editBizProfile.facebook.trim(),
+          instagram: editBizProfile.instagram.trim(),
+          youtube: editBizProfile.youtube.trim(),
         },
         location: {
           city: editBizProfile.city,
@@ -1312,11 +1867,9 @@ export default function AdminPage() {
         tags: editBizProfile.tags,
         workingHours: editBizProfile.workingHours.filter((h) => h.day.trim()),
       });
-      if (res.success && res.business) {
-        setEditModalBiz(res.business);
-      }
       await loadAdminDashboard();
       await loadAllBusinesses();
+      setEditModalBiz(null);
       showNotice("success", "Business Updated", `All profile contents for "${editBizProfile.name.trim()}" were saved successfully.`);
     } catch (err: any) {
       showNotice("danger", "Update Failed", err.message || "Failed to update business details.");
@@ -1410,24 +1963,20 @@ export default function AdminPage() {
         <div style={{ textAlign: "center" }}>
           <div
             style={{
-              width: "42px",
-              height: "42px",
-              borderRadius: "8px",
-              background: "linear-gradient(135deg, #044324 0%, #65a30d 100%)",
-              color: "#ffffff",
-              fontWeight: 900,
-              fontSize: "1.25rem",
-              display: "flex",
+              background: "#ffffff",
+              padding: "0.55rem 1rem",
+              borderRadius: "10px",
+              display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              margin: "0 auto 1.25rem",
-              boxShadow: "0 4px 14px rgba(101, 163, 13, 0.35)",
+              margin: "0 auto 1.1rem",
+              boxShadow: "0 4px 14px rgba(0, 0, 0, 0.2)",
             }}
           >
-            S
+            <img src="/logo.png" alt="Vishwaas" style={{ height: "36px", width: "auto", objectFit: "contain" }} />
           </div>
-          <div style={{ color: "#ffffff", fontWeight: 700, fontSize: "1.05rem", marginBottom: "0.3rem" }}>
-            Shivamogga Services
+          <div style={{ color: "#ffffff", fontWeight: 800, fontSize: "1.1rem", marginBottom: "0.3rem" }}>
+            Vishwaas Admin Portal
           </div>
           <div style={{ color: "#94b4a2", fontSize: "0.8rem", letterSpacing: "0.06em", textTransform: "uppercase" }}>
             {!mounted || authLoading ? "Loading Directory Admin Portal..." : "Redirecting to Portal Sign In..."}
@@ -1450,7 +1999,7 @@ export default function AdminPage() {
   const expiredCount =
     stats?.expiredCount ?? outOfSubscriptionList.length ?? 0;
 
-  const adminDisplayName = user?.name || "Shivamogga Directory Admin";
+  const adminDisplayName = user?.name && user.name !== "Shimoga Service Admin" ? user.name : "Vishwaas Admin";
   const adminInitial = adminDisplayName.charAt(0).toUpperCase();
 
   return (
@@ -1500,24 +2049,24 @@ export default function AdminPage() {
             borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
           }}
         >
-          {/* Real Karnataka Directory Shield Emblem */}
+          {/* Original Project Logo & Name */}
           <div
             style={{
-              width: "36px",
-              height: "36px",
+              background: "#ffffff",
+              padding: "0.35rem 0.6rem",
               borderRadius: "8px",
-              background: "linear-gradient(135deg, #044324 0%, #65a30d 100%)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "#ffffff",
-              fontWeight: 900,
-              fontSize: "1.1rem",
               flexShrink: 0,
-              boxShadow: "0 4px 12px rgba(101, 163, 13, 0.3)",
+              boxShadow: "0 2px 8px rgba(0, 0, 0, 0.18)",
             }}
           >
-            S
+            <img
+              src="/logo.png"
+              alt="Vishwaas"
+              style={{ height: "28px", width: "auto", objectFit: "contain", display: "block" }}
+            />
           </div>
 
           <div style={{ lineHeight: 1.15 }}>
@@ -1530,7 +2079,7 @@ export default function AdminPage() {
                 whiteSpace: "nowrap",
               }}
             >
-              Shivamogga <span style={{ color: "#84cc16" }}>Services</span>
+              Vishwaas
             </div>
             <div
               style={{
@@ -1543,7 +2092,7 @@ export default function AdminPage() {
                 whiteSpace: "nowrap",
               }}
             >
-              Directory Network
+              Directory Admin
             </div>
           </div>
         </div>
@@ -1563,6 +2112,8 @@ export default function AdminPage() {
             { id: "dashboard" as NavTab, label: "DASHBOARD", Icon: LayoutDashboard },
             { id: "businesses" as NavTab, label: "MANAGE BUSINESSES", Icon: Building2 },
             { id: "categories" as NavTab, label: "CATEGORIES", Icon: Layers },
+            { id: "banners" as NavTab, label: "HERO BANNERS", Icon: ImageIcon },
+            { id: "local-brands" as NavTab, label: "LOCAL BRANDS", Icon: Store },
             { id: "activity-logs" as NavTab, label: "ACTIVITY LOGS", Icon: FileText },
             { id: "settings" as NavTab, label: "SETTINGS", Icon: Settings },
           ].map(({ id, label, Icon }) => {
@@ -1660,7 +2211,7 @@ export default function AdminPage() {
               textTransform: "uppercase",
             }}
           >
-            &copy; 2026 SHIVAMOGGA SERVICES
+            &copy; 2026 VISHWAAS DIRECTORY
           </div>
         </div>
       </aside>
@@ -1739,22 +2290,22 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Circular Avatar Initial */}
+            {/* Project Emblem / Avatar */}
             <div
               style={{
-                width: "36px",
-                height: "36px",
+                width: "38px",
+                height: "38px",
                 borderRadius: "50%",
-                background: "linear-gradient(135deg, #044324 0%, #65a30d 100%)",
-                color: "#ffffff",
+                background: "#f1f6f2",
+                border: "1.5px solid #c3d7cb",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontWeight: 700,
-                fontSize: "0.95rem",
+                overflow: "hidden",
+                padding: "3px",
               }}
             >
-              {adminInitial}
+              <img src="/logo.png" alt="Vishwaas" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
             </div>
           </div>
         </header>
@@ -1815,6 +2366,7 @@ export default function AdminPage() {
                   loadAllBusinesses();
                   loadActivityLogs();
                   loadCategories();
+                  loadBanners();
                 }}
                 style={{
                   padding: "0.35rem 0.75rem",
@@ -2119,12 +2671,12 @@ export default function AdminPage() {
                           textAlign: "left",
                         }}
                       >
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>BUSINESS &amp; MERCHANT</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>LOCATION</th>
+                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>BUSINESS NAME</th>
+                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CITY / AREA</th>
                         <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CATEGORY</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>PHONE</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>STATUS</th>
-                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>PLAN</th>
+                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CONTACT</th>
+                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>SUBSCRIPTION</th>
+                        <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>JOINING DATE</th>
                         <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700, textAlign: "right" }}>
                           ACTIONS
                         </th>
@@ -2180,42 +2732,51 @@ export default function AdminPage() {
                             </div>
                           </td>
                           <td style={{ padding: "0.75rem", color: "#475569" }}>
-                            {biz.location?.area || biz.location?.city || "Shivamogga"}
+                            <div>{biz.location?.city || "Shivamogga"}</div>
+                            {biz.location?.area && (
+                              <div style={{ fontSize: "0.72rem", color: "#64748b", marginTop: "0.1rem" }}>
+                                {biz.location.area}
+                              </div>
+                            )}
                           </td>
                           <td style={{ padding: "0.75rem", color: "#475569" }}>
                             <div>{biz.categoryName || "General"}</div>
                             {biz.subcategory && (
-                              <div style={{ fontSize: "0.7rem", color: "#047857", fontWeight: 600, marginTop: "0.1rem" }}>
+                              <div style={{ fontSize: "0.72rem", color: "#64748b", marginTop: "0.1rem" }}>
                                 {biz.subcategory}
                               </div>
                             )}
                           </td>
                           <td style={{ padding: "0.75rem", color: "#475569" }}>
-                            {biz.contact?.phone || "-"}
+                            <div>{biz.contact?.phone || "-"}</div>
                           </td>
-                          <td style={{ padding: "0.75rem" }}>
-                            <span
-                              style={{
-                                display: "inline-block",
-                                padding: "0.2rem 0.5rem",
-                                borderRadius: "4px",
-                                fontSize: "0.72rem",
-                                fontWeight: 700,
-                                background: subStyle.badgeBg,
-                                color: subStyle.badgeColor,
-                              }}
-                            >
-                              {subStyle.status}
-                            </span>
+                          <td style={{ padding: "0.75rem", color: "#475569" }}>
+                            <div>{biz.subscription?.planDuration || "1 year"}</div>
+                            <div style={{ marginTop: "0.15rem" }}>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  padding: "0.1rem 0.42rem",
+                                  borderRadius: "4px",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 700,
+                                  background:
+                                    subStyle.status === "active" ? "transparent" : subStyle.badgeBg,
+                                  color:
+                                    subStyle.status === "active" ? "#64748b" : subStyle.badgeColor,
+                                }}
+                              >
+                                {subStyle.status}
+                              </span>
+                            </div>
                           </td>
-                          <td style={{ padding: "0.75rem", color: "#475569", fontWeight: 600 }}>
-                            {biz.subscription?.planDuration || "1 year"}
+                          <td style={{ padding: "0.75rem", color: "#475569", whiteSpace: "nowrap" }}>
+                            {formatDate(biz.subscription?.registeredDate || biz.createdAt)}
                           </td>
                           <td style={{ padding: "0.75rem", textAlign: "right" }}>
                             <div style={{ display: "inline-flex", gap: "0.35rem" }}>
                               <Link
                                 href={`/business/${biz.slug}`}
-                                target="_blank"
                                 title="View public directory listing"
                                 style={{
                                   padding: "0.35rem 0.55rem",
@@ -2323,9 +2884,34 @@ export default function AdminPage() {
                     <MapPin size={15} /> Manage Cities ({cities.length})
                   </button>
                   <button
-                    onClick={() => setShowAddModal(true)}
+                    type="button"
+                    onClick={() => {
+                      setImportFileName("");
+                      setImportPreviewList([]);
+                      setImportMode("skip");
+                      setShowImportModal(true);
+                    }}
                     style={{
-                      display: "flex",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
+                      padding: "0.55rem 0.95rem",
+                      background: "#ffffff",
+                      color: "#0f172a",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontWeight: 700,
+                      fontSize: "0.85rem",
+                      cursor: "pointer",
+                      boxShadow: "0 1px 2px rgba(15, 23, 42, 0.06)",
+                    }}
+                  >
+                    <Upload size={15} /> Import
+                  </button>
+                  <Link
+                    href="/admin/businesses/new"
+                    style={{
+                      display: "inline-flex",
                       alignItems: "center",
                       gap: "0.45rem",
                       padding: "0.55rem 1.1rem",
@@ -2336,11 +2922,98 @@ export default function AdminPage() {
                       fontWeight: 700,
                       fontSize: "0.85rem",
                       cursor: "pointer",
+                      textDecoration: "none",
                       boxShadow: "0 2px 4px rgba(4, 67, 36, 0.25)",
                     }}
                   >
                     <Plus size={16} /> Add New Business
-                  </button>
+                  </Link>
+
+                  {/* Top-Right Export Dropdown (PDF / CSV) */}
+                  <div style={{ position: "relative" }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExportMenuOpen((prev) => (prev === "businesses" ? null : "businesses"))
+                      }
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        padding: "0.55rem 0.95rem",
+                        background: "#f1f6f2",
+                        color: "#044324",
+                        border: "1px solid #c3d7cb",
+                        borderRadius: "6px",
+                        fontWeight: 700,
+                        fontSize: "0.85rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Download size={15} />
+                      <span>Export</span>
+                      <ChevronDown size={14} />
+                    </button>
+
+                    {exportMenuOpen === "businesses" && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          right: 0,
+                          top: "calc(100% + 6px)",
+                          zIndex: 50,
+                          minWidth: "165px",
+                          background: "#ffffff",
+                          border: "1px solid #d1e3d8",
+                          borderRadius: "8px",
+                          boxShadow: "0 12px 28px rgba(4, 67, 36, 0.16)",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleExportBusinesses("pdf")}
+                          style={{
+                            width: "100%",
+                            padding: "0.58rem 0.85rem",
+                            background: "#ffffff",
+                            border: "none",
+                            borderBottom: "1px solid #f1f5f9",
+                            textAlign: "left",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            color: "#0f172a",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.45rem",
+                          }}
+                        >
+                          <FileText size={14} color="#dc2626" /> Export as PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleExportBusinesses("csv")}
+                          style={{
+                            width: "100%",
+                            padding: "0.58rem 0.85rem",
+                            background: "#ffffff",
+                            border: "none",
+                            textAlign: "left",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            color: "#0f172a",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.45rem",
+                          }}
+                        >
+                          <Table2 size={14} color="#047857" /> Export as CSV
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -2547,11 +3220,9 @@ export default function AdminPage() {
                       <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>BUSINESS NAME</th>
                       <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CITY / AREA</th>
                       <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CATEGORY</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>SUBCATEGORY</th>
                       <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>CONTACT</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>VERIFIED</th>
-                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>FEATURED</th>
                       <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>SUBSCRIPTION</th>
+                      <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>JOINING DATE</th>
                       <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700, textAlign: "right" }}>
                         ACTIONS
                       </th>
@@ -2594,50 +3265,23 @@ export default function AdminPage() {
                           </div>
                         </td>
                         <td style={{ padding: "0.75rem", color: "#475569" }}>
-                          {b.location?.area || b.location?.city || "Shivamogga"}
+                          <div>{b.location?.city || "Shivamogga"}</div>
+                          {b.location?.area && (
+                            <div style={{ fontSize: "0.72rem", color: "#64748b", marginTop: "0.1rem" }}>
+                              {b.location.area}
+                            </div>
+                          )}
                         </td>
                         <td style={{ padding: "0.75rem", color: "#475569" }}>
-                          {b.categoryName || "General"}
-                        </td>
-                        <td style={{ padding: "0.75rem", color: "#475569" }}>
-                          {b.subcategory || <span style={{ color: "#94a3b8" }}>—</span>}
+                          <div>{b.categoryName || "General"}</div>
+                          {b.subcategory && (
+                            <div style={{ fontSize: "0.72rem", color: "#64748b", marginTop: "0.1rem" }}>
+                              {b.subcategory}
+                            </div>
+                          )}
                         </td>
                         <td style={{ padding: "0.75rem", color: "#475569" }}>
                           <div>{b.contact?.phone || "-"}</div>
-                        </td>
-                        <td style={{ padding: "0.75rem" }}>
-                          <button
-                            onClick={() => handleToggleVerified(b._id, b.isVerified)}
-                            style={{
-                              padding: "0.25rem 0.55rem",
-                              borderRadius: "4px",
-                              border: "none",
-                              cursor: "pointer",
-                              fontSize: "0.72rem",
-                              fontWeight: 700,
-                              background: b.isVerified ? "#dcfce7" : "#f1f5f9",
-                              color: b.isVerified ? "#15803d" : "#64748b",
-                            }}
-                          >
-                            {b.isVerified ? "YES" : "NO"}
-                          </button>
-                        </td>
-                        <td style={{ padding: "0.75rem" }}>
-                          <button
-                            onClick={() => handleToggleFeatured(b._id, b.isFeatured)}
-                            style={{
-                              padding: "0.25rem 0.55rem",
-                              borderRadius: "4px",
-                              border: "none",
-                              cursor: "pointer",
-                              fontSize: "0.72rem",
-                              fontWeight: 700,
-                              background: b.isFeatured ? "#fef3c7" : "#f1f5f9",
-                              color: b.isFeatured ? "#b45309" : "#64748b",
-                            }}
-                          >
-                            {b.isFeatured ? "TOP" : "STD"}
-                          </button>
                         </td>
                         <td style={{ padding: "0.75rem", color: "#475569" }}>
                           <div>{b.subscription?.planDuration || "1 year"}</div>
@@ -2659,11 +3303,13 @@ export default function AdminPage() {
                             </span>
                           </div>
                         </td>
+                        <td style={{ padding: "0.75rem", color: "#475569", whiteSpace: "nowrap" }}>
+                          {formatDate(b.subscription?.registeredDate || b.createdAt)}
+                        </td>
                         <td style={{ padding: "0.75rem", textAlign: "right" }}>
                           <div style={{ display: "inline-flex", gap: "0.35rem" }}>
                             <Link
                               href={`/business/${b.slug}`}
-                              target="_blank"
                               title="View public page"
                               style={{
                                 padding: "0.35rem 0.55rem",
@@ -2915,6 +3561,668 @@ export default function AdminPage() {
             </div>
           )}
 
+          {/* ── TAB 3B: HERO BANNERS ── */}
+          {activeTab === "banners" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+              <div
+                style={{
+                  background: "#ffffff",
+                  borderRadius: "6px",
+                  border: "1px solid #e2e8f0",
+                  padding: "1.4rem",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "0.75rem",
+                    marginBottom: "1.15rem",
+                  }}
+                >
+                  <div>
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "#0f172a", margin: 0 }}>
+                      Homepage Hero Slider Banners ({bannersList.length})
+                    </h3>
+                    <p style={{ fontSize: "0.78rem", color: "#64748b", margin: "0.15rem 0 0" }}>
+                      Manage the expandable multi-banner slider shown in the homepage hero section
+                    </p>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                    {bannersList.length > 1 && (
+                      isOrderingBanners ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={cancelOrderingBanners}
+                            disabled={savingBannerOrder}
+                            style={{
+                              padding: "0.52rem 0.95rem",
+                              background: "#f1f5f9",
+                              color: "#334155",
+                              border: "1px solid #cbd5e1",
+                              borderRadius: "6px",
+                              fontSize: "0.82rem",
+                              fontWeight: 700,
+                              cursor: savingBannerOrder ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSaveBannerOrder}
+                            disabled={savingBannerOrder}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "0.35rem",
+                              padding: "0.55rem 1.05rem",
+                              background: "#65a30d",
+                              color: "#ffffff",
+                              border: "none",
+                              borderRadius: "6px",
+                              fontSize: "0.82rem",
+                              fontWeight: 700,
+                              cursor: savingBannerOrder ? "not-allowed" : "pointer",
+                              opacity: savingBannerOrder ? 0.7 : 1,
+                            }}
+                          >
+                            <Check size={15} /> {savingBannerOrder ? "Saving Order..." : "Save Order"}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={startOrderingBanners}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.4rem",
+                            padding: "0.52rem 1rem",
+                            background: "#f1f6f2",
+                            color: "#044324",
+                            border: "1px solid #c3d7cb",
+                            borderRadius: "6px",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          <ArrowUpDown size={15} /> Order Banners
+                        </button>
+                      )
+                    )}
+                    <button
+                      type="button"
+                      onClick={openAddBannerModal}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        padding: "0.55rem 1.1rem",
+                        background: "#044324",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "6px",
+                        fontSize: "0.82rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        boxShadow: "0 2px 4px rgba(4, 67, 36, 0.2)",
+                      }}
+                    >
+                      <Plus size={15} /> Add Banner
+                    </button>
+                  </div>
+                </div>
+
+                {isOrderingBanners && (
+                  <div
+                    style={{
+                      marginBottom: "1rem",
+                      padding: "0.7rem 0.95rem",
+                      background: "#ecfdf5",
+                      border: "1px solid #a7f3d0",
+                      borderRadius: "8px",
+                      fontSize: "0.8rem",
+                      fontWeight: 600,
+                      color: "#044324",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "0.5rem",
+                    }}
+                  >
+                    <span>
+                      {pickedBannerIdx !== null
+                        ? `Slide #${pickedBannerIdx + 1} selected — right-click, tap, or drop on the destination card to place it.`
+                        : "Order Mode: Drag & drop, long-press (hold), or right-click a banner to pick it up and move it to a new position."}
+                    </span>
+                    {pickedBannerIdx !== null && (
+                      <button
+                        type="button"
+                        onClick={() => setPickedBannerIdx(null)}
+                        style={{
+                          background: "#ffffff",
+                          border: "1px solid #a7f3d0",
+                          color: "#044324",
+                          borderRadius: "6px",
+                          padding: "0.22rem 0.6rem",
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Clear Selection
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {bannersList.length === 0 ? (
+                  <div
+                    style={{
+                      padding: "2.5rem",
+                      textAlign: "center",
+                      background: "#f8faf8",
+                      border: "1px dashed #cbd5e1",
+                      borderRadius: "8px",
+                      color: "#64748b",
+                    }}
+                  >
+                    <ImageIcon size={28} color="#94a3b8" style={{ marginBottom: "0.5rem" }} />
+                    <div style={{ fontWeight: 700, fontSize: "0.92rem", color: "#0f172a" }}>
+                      No hero banners added yet
+                    </div>
+                    <p style={{ fontSize: "0.8rem", margin: "0.25rem 0 1rem" }}>
+                      Click Add Banner to publish promotional slides to the homepage hero carousel.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={openAddBannerModal}
+                      style={{
+                        padding: "0.5rem 1rem",
+                        background: "#044324",
+                        color: "#fff",
+                        border: "none",
+                        borderRadius: "6px",
+                        fontSize: "0.8rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      + Add First Banner
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))",
+                      gap: "1rem",
+                    }}
+                  >
+                    {(isOrderingBanners ? orderedBannersDraft : bannersList).map((banner, idx) => {
+                      const accent = banner.accentColor || "#044324";
+                      const hasBannerText = Boolean(banner.title?.trim() || banner.subtitle?.trim());
+                      const isPicked = isOrderingBanners && pickedBannerIdx === idx;
+                      const isDropTarget = isOrderingBanners && pickedBannerIdx !== null && pickedBannerIdx !== idx;
+                      return (
+                        <div
+                          key={banner._id || idx}
+                          draggable={isOrderingBanners}
+                          onDragStart={() => {
+                            if (!isOrderingBanners) return;
+                            setDraggedBannerIdx(idx);
+                            setPickedBannerIdx(idx);
+                          }}
+                          onDragOver={(e) => {
+                            if (isOrderingBanners) e.preventDefault();
+                          }}
+                          onDrop={(e) => {
+                            if (!isOrderingBanners) return;
+                            e.preventDefault();
+                            if (draggedBannerIdx !== null && draggedBannerIdx !== idx) {
+                              moveDraftBanner(draggedBannerIdx, idx);
+                            }
+                            setDraggedBannerIdx(null);
+                            setPickedBannerIdx(null);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedBannerIdx(null);
+                          }}
+                          onContextMenu={(e) => {
+                            if (!isOrderingBanners) return;
+                            e.preventDefault();
+                            if (pickedBannerIdx === null) {
+                              setPickedBannerIdx(idx);
+                            } else if (pickedBannerIdx === idx) {
+                              setPickedBannerIdx(null);
+                            } else {
+                              moveDraftBanner(pickedBannerIdx, idx);
+                              setPickedBannerIdx(null);
+                            }
+                          }}
+                          onPointerDown={(e) => {
+                            if (!isOrderingBanners || (e.pointerType === "mouse" && e.button !== 0)) return;
+                            clearLongPressTimer();
+                            bannerLongPressTriggered.current = false;
+                            bannerLongPressTimer.current = setTimeout(() => {
+                              bannerLongPressTriggered.current = true;
+                              setPickedBannerIdx(idx);
+                            }, 350);
+                          }}
+                          onPointerUp={clearLongPressTimer}
+                          onPointerCancel={clearLongPressTimer}
+                          onPointerLeave={clearLongPressTimer}
+                          onClick={() => {
+                            if (!isOrderingBanners) return;
+                            if (bannerLongPressTriggered.current) {
+                              bannerLongPressTriggered.current = false;
+                              return;
+                            }
+                            if (pickedBannerIdx !== null && pickedBannerIdx !== idx) {
+                              moveDraftBanner(pickedBannerIdx, idx);
+                              setPickedBannerIdx(null);
+                            } else if (pickedBannerIdx === idx) {
+                              setPickedBannerIdx(null);
+                            }
+                          }}
+                          style={{
+                            border: isPicked
+                              ? "2px solid #84cc16"
+                              : isDropTarget
+                              ? "2px dashed #047857"
+                              : "1px solid #e2e8f0",
+                            borderRadius: "10px",
+                            overflow: "hidden",
+                            background: "#ffffff",
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "space-between",
+                            boxShadow: isPicked
+                              ? "0 10px 24px rgba(4, 67, 36, 0.22)"
+                              : "0 1px 3px rgba(15, 23, 42, 0.05)",
+                            cursor: isOrderingBanners ? (isPicked ? "grabbing" : "grab") : "default",
+                            transform: isPicked ? "scale(1.02)" : "scale(1)",
+                            transition: "transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease",
+                            userSelect: isOrderingBanners ? "none" : "auto",
+                          }}
+                        >
+                          <div>
+                            {/* Visual Slide Preview */}
+                            <div
+                              style={{
+                                position: "relative",
+                                height: "138px",
+                                background: accent === "none" ? "#0f172a" : accent,
+                                overflow: "hidden",
+                              }}
+                            >
+                              {banner.image && (
+                                <img
+                                  src={banner.image}
+                                  alt={banner.title || `Banner ${idx + 1}`}
+                                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                                />
+                              )}
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  inset: 0,
+                                  background:
+                                    accent === "none"
+                                      ? hasBannerText
+                                        ? "linear-gradient(95deg, rgba(15,23,42,0.52) 0%, rgba(15,23,42,0.18) 55%, transparent 100%)"
+                                        : "none"
+                                      : hasBannerText
+                                      ? `linear-gradient(95deg, ${accent}eb 0%, ${accent}b8 48%, rgba(2,44,23,0.18) 100%)`
+                                      : `linear-gradient(180deg, rgba(2,44,23,0.04) 0%, ${accent}38 100%)`,
+                                }}
+                              />
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  inset: 0,
+                                  padding: "0.9rem 1rem",
+                                  color: "#ffffff",
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  justifyContent: "space-between",
+                                }}
+                              >
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                                  <span
+                                    style={{
+                                      fontSize: "0.68rem",
+                                      fontWeight: 800,
+                                      background: isPicked ? "#84cc16" : "rgba(2, 44, 23, 0.72)",
+                                      color: isPicked ? "#022c17" : "#ffffff",
+                                      padding: "0.18rem 0.55rem",
+                                      borderRadius: "999px",
+                                    }}
+                                  >
+                                    Slide #{isOrderingBanners ? idx + 1 : banner.order !== undefined ? banner.order + 1 : idx + 1}
+                                    {isPicked ? " • Moving" : ""}
+                                  </span>
+                                  <span
+                                    style={{
+                                      fontSize: "0.68rem",
+                                      fontWeight: 800,
+                                      padding: "0.15rem 0.5rem",
+                                      borderRadius: "999px",
+                                      background: banner.isActive !== false ? "#dcfce7" : "#fee2e2",
+                                      color: banner.isActive !== false ? "#166534" : "#991b1b",
+                                    }}
+                                  >
+                                    {banner.isActive !== false ? "ACTIVE" : "HIDDEN"}
+                                  </span>
+                                </div>
+                                {hasBannerText && (
+                                  <div style={{ maxWidth: "78%" }}>
+                                    {banner.title && (
+                                      <div style={{ fontSize: "1rem", fontWeight: 800, lineHeight: 1.2 }}>
+                                        {banner.title}
+                                      </div>
+                                    )}
+                                    {banner.subtitle && (
+                                      <div style={{ fontSize: "0.76rem", opacity: 0.92, marginTop: "0.15rem" }}>
+                                        {banner.subtitle}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div style={{ padding: "0.8rem 0.95rem", fontSize: "0.78rem", color: "#475569", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                              <div>
+                                <strong>Text Overlay:</strong> {hasBannerText ? banner.title || banner.subtitle : "Image only (no overlay text)"}
+                                {banner.badgeText ? ` • Badge: ${banner.badgeText}` : ""}
+                              </div>
+                              <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                <strong>Linked Business:</strong>{" "}
+                                {(() => {
+                                  const rawLink = banner.linkUrl || "";
+                                  if (!rawLink) return "None (Not clickable)";
+                                  const matched = (bannerBizOptions.length ? bannerBizOptions : allBusinesses).find(
+                                    (b) => `/business/${b.slug}` === rawLink
+                                  );
+                                  return matched ? `${matched.name} (${matched.location?.city || ""})` : rawLink;
+                                })()}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              padding: "0.65rem 0.95rem",
+                              borderTop: "1px solid #f1f5f9",
+                              background: "#f8faf8",
+                              display: "flex",
+                              justifyContent: isOrderingBanners ? "space-between" : "flex-end",
+                              alignItems: "center",
+                              gap: "0.45rem",
+                            }}
+                          >
+                            {isOrderingBanners ? (
+                              <>
+                                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: isPicked ? "#044324" : "#64748b" }}>
+                                  {isPicked
+                                    ? "Picked — click/right-click target slot"
+                                    : isDropTarget
+                                    ? "Click or drop here to place"
+                                    : "Long-press, drag, or right-click"}
+                                </span>
+                                <div style={{ display: "flex", gap: "0.3rem" }}>
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      moveDraftBanner(idx, idx - 1);
+                                    }}
+                                    title="Move earlier"
+                                    style={{
+                                      padding: "0.28rem 0.45rem",
+                                      background: "#ffffff",
+                                      color: "#044324",
+                                      border: "1px solid #cbd5e1",
+                                      borderRadius: "5px",
+                                      cursor: idx === 0 ? "not-allowed" : "pointer",
+                                      opacity: idx === 0 ? 0.45 : 1,
+                                    }}
+                                  >
+                                    <ChevronLeft size={13} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === orderedBannersDraft.length - 1}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      moveDraftBanner(idx, idx + 1);
+                                    }}
+                                    title="Move later"
+                                    style={{
+                                      padding: "0.28rem 0.45rem",
+                                      background: "#ffffff",
+                                      color: "#044324",
+                                      border: "1px solid #cbd5e1",
+                                      borderRadius: "5px",
+                                      cursor: idx === orderedBannersDraft.length - 1 ? "not-allowed" : "pointer",
+                                      opacity: idx === orderedBannersDraft.length - 1 ? 0.45 : 1,
+                                    }}
+                                  >
+                                    <ChevronRight size={13} />
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditBannerModal(banner)}
+                                  style={{
+                                    padding: "0.35rem 0.7rem",
+                                    background: "#f1f6f2",
+                                    color: "#044324",
+                                    border: "1px solid #c3d7cb",
+                                    borderRadius: "5px",
+                                    fontSize: "0.75rem",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "0.25rem",
+                                  }}
+                                >
+                                  <Edit2 size={12} /> Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteBanner(banner)}
+                                  style={{
+                                    padding: "0.35rem 0.7rem",
+                                    background: "#fef2f2",
+                                    color: "#dc2626",
+                                    border: "1px solid #fecaca",
+                                    borderRadius: "5px",
+                                    fontSize: "0.75rem",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "0.25rem",
+                                  }}
+                                >
+                                  <Trash2 size={12} /> Delete
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── LOCAL BRANDS MARQUEE MANAGEMENT ── */}
+          {activeTab === "local-brands" && (
+            <div
+              style={{
+                background: "#ffffff",
+                borderRadius: "8px",
+                border: "1px solid #e2e8f0",
+                padding: "1.5rem",
+                boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "1.25rem",
+                  flexWrap: "wrap",
+                  gap: "1rem",
+                }}
+              >
+                <div>
+                  <h2 style={{ fontSize: "1.15rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                    Local Brands ({localBrandsList.length})
+                  </h2>
+                  <p style={{ fontSize: "0.78rem", color: "#64748b", margin: "0.2rem 0 0 0" }}>
+                    Slow-moving right-to-left brand strip shown below the homepage hero banner
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={openAddLocalBrandModal}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.45rem",
+                    padding: "0.55rem 1.05rem",
+                    background: "#044324",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "6px",
+                    fontWeight: 700,
+                    fontSize: "0.84rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  <Plus size={16} /> Add Local Brand
+                </button>
+              </div>
+
+              {localBrandsList.length === 0 ? (
+                <div style={{ padding: "2.5rem 1rem", textAlign: "center", color: "#64748b", fontSize: "0.88rem", background: "#f8faf8", borderRadius: "8px", border: "1px dashed #c3d7cb" }}>
+                  No local brands added yet. Click &ldquo;+ Add Local Brand&rdquo; to add logos to the homepage strip.
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                    gap: "0.75rem",
+                  }}
+                >
+                  {localBrandsList.map((brand) => (
+                    <div
+                      key={brand._id}
+                      style={{
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "8px",
+                        padding: "0.65rem 0.75rem",
+                        background: "#ffffff",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "space-between",
+                        gap: "0.5rem",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", minWidth: 0 }}>
+                        <div style={{ width: "48px", height: "48px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "#f8faf8", borderRadius: "6px", padding: "0.25rem", border: "1px solid #e2ece5" }}>
+                          <img src={brand.logo} alt={brand.name} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: "4px" }} />
+                        </div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: "0.82rem", fontWeight: 800, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {brand.name}
+                          </div>
+                          <div style={{ fontSize: "0.68rem", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {brand.linkUrl ? brand.linkUrl : "No link (display only)"}
+                          </div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem", marginTop: "0.25rem" }}>
+                            {Array.isArray(brand.cities) && brand.cities.length > 0 ? (
+                              brand.cities.map((c: string) => (
+                                <span key={c} style={{ fontSize: "0.62rem", fontWeight: 700, padding: "0.08rem 0.38rem", borderRadius: "999px", background: "#ecfdf5", color: "#044324", border: "1px solid #a7f3d0" }}>
+                                  {c}
+                                </span>
+                              ))
+                            ) : (
+                              <span style={{ fontSize: "0.62rem", fontWeight: 600, padding: "0.08rem 0.38rem", borderRadius: "999px", background: "#f1f5f9", color: "#64748b" }}>
+                                All Cities
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.4rem", borderTop: "1px solid #f1f5f9", paddingTop: "0.45rem" }}>
+                        <button
+                          type="button"
+                          onClick={() => openEditLocalBrandModal(brand)}
+                          style={{
+                            padding: "0.26rem 0.55rem",
+                            background: "#f1f6f2",
+                            color: "#044324",
+                            border: "1px solid #c3d7cb",
+                            borderRadius: "4px",
+                            fontSize: "0.7rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.25rem",
+                          }}
+                        >
+                          <Edit2 size={11} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLocalBrand(brand)}
+                          style={{
+                            padding: "0.26rem 0.55rem",
+                            background: "#fef2f2",
+                            color: "#dc2626",
+                            border: "1px solid #fecaca",
+                            borderRadius: "4px",
+                            fontSize: "0.7rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.25rem",
+                          }}
+                        >
+                          <Trash2 size={11} /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ── TAB 4: ACTIVITY LOGS ── */}
           {activeTab === "activity-logs" && (
             <div
@@ -2944,7 +4252,7 @@ export default function AdminPage() {
                   </p>
                 </div>
 
-                <div style={{ display: "inline-flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                <div style={{ display: "inline-flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
                   {[
                     { id: "all" as const, label: "All Logs" },
                     { id: "admin" as const, label: "Super Admin Activities" },
@@ -2971,6 +4279,92 @@ export default function AdminPage() {
                       </button>
                     );
                   })}
+
+                  {/* Top-Right Export Dropdown (PDF / CSV) */}
+                  <div style={{ position: "relative" }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExportMenuOpen((prev) => (prev === "activity-logs" ? null : "activity-logs"))
+                      }
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.38rem",
+                        padding: "0.38rem 0.8rem",
+                        background: "#f1f6f2",
+                        color: "#044324",
+                        border: "1px solid #c3d7cb",
+                        borderRadius: "6px",
+                        fontWeight: 700,
+                        fontSize: "0.78rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Download size={14} />
+                      <span>Export</span>
+                      <ChevronDown size={13} />
+                    </button>
+
+                    {exportMenuOpen === "activity-logs" && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          right: 0,
+                          top: "calc(100% + 6px)",
+                          zIndex: 50,
+                          minWidth: "165px",
+                          background: "#ffffff",
+                          border: "1px solid #d1e3d8",
+                          borderRadius: "8px",
+                          boxShadow: "0 12px 28px rgba(4, 67, 36, 0.16)",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleExportActivityLogs("pdf")}
+                          style={{
+                            width: "100%",
+                            padding: "0.58rem 0.85rem",
+                            background: "#ffffff",
+                            border: "none",
+                            borderBottom: "1px solid #f1f5f9",
+                            textAlign: "left",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            color: "#0f172a",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.45rem",
+                          }}
+                        >
+                          <FileText size={14} color="#dc2626" /> Export as PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleExportActivityLogs("csv")}
+                          style={{
+                            width: "100%",
+                            padding: "0.58rem 0.85rem",
+                            background: "#ffffff",
+                            border: "none",
+                            textAlign: "left",
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            color: "#0f172a",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.45rem",
+                          }}
+                        >
+                          <Table2 size={14} color="#047857" /> Export as CSV
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -3148,7 +4542,7 @@ export default function AdminPage() {
                   gap: "1.5rem",
                 }}
               >
-                {/* 1. General Directory Settings */}
+                {/* 3. Dynamic Subscription Plans Configuration */}
                 <div
                   style={{
                     background: "#ffffff",
@@ -3158,380 +4552,358 @@ export default function AdminPage() {
                     boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f6f2" }}>
-                    <Sliders size={18} color="#044324" />
-                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                      General Directory Information
-                    </h3>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: "1rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                      <Building2 size={18} color="#059669" />
+                      <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                        Subscription Plans ({subscriptionPlans.length})
+                      </h3>
+                    </div>
+                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 600 }}>
+                      Synced to Add Business dropdown
+                    </span>
                   </div>
 
-                  <form onSubmit={handleSaveGeneralSettings} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                  {/* Create Plan Form */}
+                  <form
+                    onSubmit={handleAddSubscriptionPlan}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "90px 1fr 120px auto",
+                      gap: "0.55rem",
+                      alignItems: "end",
+                      marginBottom: "1rem",
+                      padding: "0.85rem",
+                      background: "#f8faf8",
+                      border: "1px solid #c3d7cb",
+                      borderRadius: "8px",
+                    }}
+                  >
                     <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Directory Network Name
+                      <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                        Duration *
                       </label>
                       <input
-                        type="text"
-                        disabled
-                        value="Shivamogga Services — Karnataka Multi-City Business Directory"
+                        type="number"
+                        min={1}
+                        max={120}
+                        required
+                        value={planDurationValue}
+                        onChange={(e) => setPlanDurationValue(e.target.value)}
                         style={{
                           width: "100%",
-                          padding: "0.55rem 0.75rem",
+                          padding: "0.48rem 0.6rem",
                           border: "1px solid #cbd5e1",
                           borderRadius: "6px",
-                          fontSize: "0.82rem",
-                          background: "#f8fafc",
-                          color: "#64748b",
+                          fontSize: "0.84rem",
+                          background: "#ffffff",
                         }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Official WhatsApp Support Line
+                      <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                        Unit *
+                      </label>
+                      <CustomSelect
+                        value={planDurationUnit}
+                        onChange={(val) => setPlanDurationUnit(val as "month" | "year")}
+                        options={[
+                          { value: "month", label: "Month(s)" },
+                          { value: "year", label: "Year(s)" },
+                        ]}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                        Price (&#8377;) *
                       </label>
                       <input
-                        type="text"
-                        value={settingWhatsApp}
-                        onChange={(e) => setSettingWhatsApp(e.target.value)}
-                        placeholder="+91 94481 00001"
+                        type="number"
+                        min={0}
+                        step="1"
+                        required
+                        placeholder="e.g. 2499"
+                        value={planPriceInput}
+                        onChange={(e) => setPlanPriceInput(e.target.value)}
                         style={{
                           width: "100%",
-                          padding: "0.55rem 0.75rem",
+                          padding: "0.48rem 0.6rem",
                           border: "1px solid #cbd5e1",
                           borderRadius: "6px",
-                          fontSize: "0.85rem",
+                          fontSize: "0.84rem",
                           background: "#ffffff",
                         }}
                       />
-                      <span style={{ fontSize: "0.72rem", color: "#64748b", marginTop: "0.2rem", display: "block" }}>
-                        Citizens and merchants will be directed to this number for customer support.
+                    </div>
+
+                    <div style={{ display: "flex", gap: "0.35rem" }}>
+                      <button
+                        type="submit"
+                        disabled={savingPlan}
+                        style={{
+                          padding: "0.45rem 0.85rem",
+                          background: "#044324",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "6px",
+                          fontWeight: 700,
+                          fontSize: "0.78rem",
+                          cursor: savingPlan ? "not-allowed" : "pointer",
+                          opacity: savingPlan ? 0.7 : 1,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.25rem",
+                          whiteSpace: "nowrap",
+                          height: "35px",
+                        }}
+                      >
+                        <Plus size={13} /> {savingPlan ? "Saving..." : editingPlanId ? "Save" : "Add Plan"}
+                      </button>
+                      {editingPlanId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPlanId(null);
+                            setPlanDurationValue("1");
+                            setPlanDurationUnit("month");
+                            setPlanPriceInput("");
+                          }}
+                          style={{
+                            padding: "0.45rem 0.65rem",
+                            background: "#f1f5f9",
+                            color: "#475569",
+                            border: "1px solid #cbd5e1",
+                            borderRadius: "6px",
+                            fontWeight: 600,
+                            fontSize: "0.75rem",
+                            cursor: "pointer",
+                            height: "35px",
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </form>
+
+                  {/* Configured Plans List */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", maxHeight: "240px", overflowY: "auto" }}>
+                    {subscriptionPlans.length === 0 ? (
+                      <div style={{ padding: "0.9rem", textAlign: "center", fontSize: "0.78rem", color: "#64748b", background: "#f8fafc", borderRadius: "8px", border: "1px dashed #cbd5e1" }}>
+                        No subscription plans configured yet. Add one above to populate the dropdown when adding a business.
+                      </div>
+                    ) : (
+                      subscriptionPlans.map((plan) => {
+                        const unitTitle = plan.durationUnit === "year"
+                          ? (plan.durationValue === 1 ? "Year" : "Years")
+                          : (plan.durationValue === 1 ? "Month" : "Months");
+                        return (
+                          <div
+                            key={plan._id}
+                            style={{
+                              padding: "0.42rem 0.65rem",
+                              border: editingPlanId === plan._id ? "1.5px solid #044324" : "1px solid #d1e3d8",
+                              borderRadius: "7px",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: "0.5rem",
+                              background: "#f8faf8",
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                              <span
+                                style={{
+                                  padding: "0.14rem 0.48rem",
+                                  background: "#ecfdf5",
+                                  color: "#044324",
+                                  border: "1px solid #a7f3d0",
+                                  borderRadius: "5px",
+                                  fontWeight: 800,
+                                  fontSize: "0.75rem",
+                                }}
+                              >
+                                {plan.durationValue} {unitTitle}
+                              </span>
+                              <span style={{ fontWeight: 800, fontSize: "0.85rem", color: "#0f172a" }}>
+                                &#8377;{Number(plan.price).toLocaleString()}
+                              </span>
+                            </div>
+
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingPlanId(plan._id);
+                                  setPlanDurationValue(String(plan.durationValue));
+                                  setPlanDurationUnit(plan.durationUnit === "year" ? "year" : "month");
+                                  setPlanPriceInput(String(plan.price));
+                                }}
+                                title="Edit plan"
+                                style={{
+                                  background: "#f1f6f2",
+                                  border: "1px solid #c3d7cb",
+                                  color: "#044324",
+                                  borderRadius: "5px",
+                                  padding: "0.24rem 0.48rem",
+                                  cursor: "pointer",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "0.2rem",
+                                  fontSize: "0.7rem",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <Edit2 size={11} /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSubscriptionPlan(plan)}
+                                title="Remove plan"
+                                style={{
+                                  background: "#fef2f2",
+                                  border: "1px solid #fecaca",
+                                  color: "#dc2626",
+                                  borderRadius: "5px",
+                                  padding: "0.24rem 0.48rem",
+                                  cursor: "pointer",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "0.2rem",
+                                  fontSize: "0.7rem",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <Trash2 size={11} /> Delete
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* 4. Data Backup & Danger Zone (Clear Data) */}
+                <div
+                  style={{
+                    background: "#ffffff",
+                    borderRadius: "8px",
+                    border: "1px solid #e2e8f0",
+                    padding: "1.5rem",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: "1.1rem",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.5rem",
+                        marginBottom: "0.9rem",
+                        paddingBottom: "0.75rem",
+                        borderBottom: "1px solid #f1f5f9",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                        <Database size={18} color="#044324" />
+                        <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                          Business Backup &amp; Data Recovery
+                        </h3>
+                      </div>
+                      <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 600 }}>
+                        Auto-saved + Manual JSON Export
                       </span>
                     </div>
 
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Platform Inquiries Email
-                      </label>
-                      <input
-                        type="email"
-                        value={settingEmail}
-                        onChange={(e) => setSettingEmail(e.target.value)}
-                        placeholder="contact@shimogaservice.com"
-                        style={{
-                          width: "100%",
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Covered Karnataka Regions
-                      </label>
-                      <div
-                        style={{
-                          padding: "0.6rem 0.75rem",
-                          background: "#f8fafc",
-                          borderRadius: "6px",
-                          border: "1px solid #e2e8f0",
-                          fontSize: "0.78rem",
-                          color: "#475569",
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: "0.35rem",
-                        }}
-                      >
-                        {["Shivamogga", "Bhadravathi", "Sagar", "Thirthahalli", "Shikaripura", "Soraba", "Hosanagara"].map((c) => (
-                          <span
-                            key={c}
-                            style={{
-                              background: "#ffffff",
-                              border: "1px solid #cbd5e1",
-                              padding: "0.2rem 0.5rem",
-                              borderRadius: "4px",
-                              fontSize: "0.72rem",
-                              fontWeight: 600,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "0.3rem",
-                              color: "#334155",
-                            }}
-                          >
-                            <MapPin size={11} color="#047857" />
-                            <span>{c}</span>
-                          </span>
-                        ))}
+                    <div
+                      style={{
+                        padding: "0.95rem 1rem",
+                        borderRadius: "8px",
+                        background: "#f8faf8",
+                        border: "1px solid #c3d7cb",
+                        marginBottom: "1rem",
+                      }}
+                    >
+                      <div style={{ fontSize: "0.84rem", fontWeight: 800, color: "#044324", marginBottom: "0.25rem" }}>
+                        Business Listings Backup (.json)
                       </div>
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "0.5rem" }}>
-                      {settingGeneralSaved ? (
-                        <span style={{ color: "#059669", fontSize: "0.78rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                          <CheckCircle2 size={15} /> Settings updated!
-                        </span>
-                      ) : <span />}
+                      <p style={{ fontSize: "0.77rem", color: "#475569", margin: "0 0 0.75rem", lineHeight: 1.5 }}>
+                        Businesses added or updated by Super Admin are automatically snapshotted to{" "}
+                        <code style={{ fontSize: "0.72rem", background: "#e2ece5", padding: "0.1rem 0.35rem", borderRadius: "4px" }}>
+                          backend/backups/vishwaas-businesses-backup.json
+                        </code>
+                        . Download a manual copy anytime and restore it via <strong>Manage Businesses &rarr; Import</strong>.
+                      </p>
                       <button
-                        type="submit"
-                        disabled={savingSettings}
+                        type="button"
+                        disabled={downloadingBackup}
+                        onClick={handleDownloadBusinessBackup}
                         style={{
-                          padding: "0.55rem 1.25rem",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.45rem",
+                          padding: "0.55rem 1rem",
                           background: "#044324",
                           color: "#ffffff",
                           border: "none",
                           borderRadius: "6px",
                           fontWeight: 700,
                           fontSize: "0.82rem",
-                          cursor: savingSettings ? "not-allowed" : "pointer",
-                          opacity: savingSettings ? 0.7 : 1,
+                          cursor: downloadingBackup ? "not-allowed" : "pointer",
+                          opacity: downloadingBackup ? 0.75 : 1,
                         }}
                       >
-                        {savingSettings ? "Saving..." : "Save Platform Details"}
+                        <Download size={15} />
+                        {downloadingBackup ? "Generating Backup..." : "Download Business Backup (.json)"}
                       </button>
                     </div>
-                  </form>
-                </div>
 
-                {/* 2. Admin Security & Password Management */}
-                <div
-                  style={{
-                    background: "#ffffff",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    padding: "1.5rem",
-                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9" }}>
-                    <Lock size={18} color="#ea580c" />
-                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                      Super Admin Security &amp; Credentials
-                    </h3>
-                  </div>
-
-                  <form onSubmit={handleChangeAdminPassword} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                    <div style={{ background: "#f8fafc", padding: "0.6rem 0.75rem", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
-                      <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
-                        Logged in as: <strong>{user?.email || "admin@shimogaservice.com"}</strong> ({user?.name || "Directory Administrator"})
-                      </span>
-                    </div>
-
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Current Admin Password *
-                      </label>
-                      <PasswordInput
-                        required
-                        value={settingAdminOldPass}
-                        onChange={(e) => setSettingAdminOldPass(e.target.value)}
-                        placeholder="Enter current password"
-                        style={{
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        New Admin Password * (Min 6 characters)
-                      </label>
-                      <PasswordInput
-                        required
-                        minLength={6}
-                        value={settingAdminNewPass}
-                        onChange={(e) => setSettingAdminNewPass(e.target.value)}
-                        placeholder="Enter new strong password"
-                        style={{
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Confirm New Password *
-                      </label>
-                      <PasswordInput
-                        required
-                        minLength={6}
-                        value={settingAdminConfirmPass}
-                        onChange={(e) => setSettingAdminConfirmPass(e.target.value)}
-                        placeholder="Confirm new password"
-                        style={{
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-
-                    {settingPasswordMsg && (
-                      <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", padding: "0.5rem 0.75rem", borderRadius: "6px", fontSize: "0.78rem", fontWeight: 700 }}>
-                        {settingPasswordMsg}
+                    <div
+                      style={{
+                        padding: "0.95rem 1rem",
+                        borderRadius: "8px",
+                        background: "#fef2f2",
+                        border: "1px solid #fecaca",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.3rem" }}>
+                        <AlertTriangle size={16} color="#dc2626" />
+                        <span style={{ fontSize: "0.86rem", fontWeight: 800, color: "#991b1b" }}>
+                          Sensitive Zone — Clear Directory Data
+                        </span>
                       </div>
-                    )}
-                    {settingPasswordError && (
-                      <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", padding: "0.5rem 0.75rem", borderRadius: "6px", fontSize: "0.78rem", fontWeight: 700 }}>
-                        {settingPasswordError}
-                      </div>
-                    )}
-
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+                      <p style={{ fontSize: "0.77rem", color: "#7f1d1d", margin: "0 0 0.75rem", lineHeight: 1.5 }}>
+                        Selectively clear Businesses, Categories, Cities, Hero Banners, or Activity Logs. Requires multi-step confirmation before deleting data.
+                      </p>
                       <button
-                        type="submit"
+                        type="button"
+                        onClick={openClearDataModal}
                         style={{
-                          padding: "0.55rem 1.25rem",
-                          background: "#ea580c",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.45rem",
+                          padding: "0.55rem 1rem",
+                          background: "#dc2626",
                           color: "#ffffff",
                           border: "none",
                           borderRadius: "6px",
                           fontWeight: 700,
                           fontSize: "0.82rem",
                           cursor: "pointer",
+                          boxShadow: "0 2px 4px rgba(220, 38, 38, 0.25)",
                         }}
                       >
-                        Update Admin Password
+                        <Trash2 size={15} /> Clear Data...
                       </button>
-                    </div>
-                  </form>
-                </div>
-
-                {/* 3. Subscription Pricing & Packages Overview */}
-                <div
-                  style={{
-                    background: "#ffffff",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    padding: "1.5rem",
-                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9" }}>
-                    <Building2 size={18} color="#059669" />
-                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                      Active Subscription Packages
-                    </h3>
-                  </div>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                    <div style={{ padding: "0.85rem", border: "1.5px solid #e2e8f0", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <div style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.9rem" }}>Starter Package (1 Month)</div>
-                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Basic directory listing with click-to-call &amp; address</div>
-                      </div>
-                      <div style={{ textAlign: "right" }}>
-                        <div style={{ fontSize: "1.05rem", fontWeight: 900, color: "#0f172a" }}>₹999</div>
-                        <span style={{ fontSize: "0.68rem", color: "#64748b" }}>30 Days</span>
-                      </div>
-                    </div>
-
-                    <div style={{ padding: "0.85rem", border: "1.5px solid #c3d7cb", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f1f6f2" }}>
-                      <div>
-                        <div style={{ fontWeight: 800, color: "#044324", fontSize: "0.9rem" }}>Growth Package (6 Months)</div>
-                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Priority search placement + WhatsApp direct lead forwarding</div>
-                      </div>
-                      <div style={{ textAlign: "right" }}>
-                        <div style={{ fontSize: "1.05rem", fontWeight: 900, color: "#044324" }}>₹4,999</div>
-                        <span style={{ fontSize: "0.68rem", color: "#64748b" }}>180 Days</span>
-                      </div>
-                    </div>
-
-                    <div style={{ padding: "0.85rem", border: "1.5px solid #ea580c", borderRadius: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff7ed" }}>
-                      <div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                          <span style={{ fontWeight: 800, color: "#ea580c", fontSize: "0.9rem" }}>Enterprise Partner (1 Year)</span>
-                          <span style={{ background: "#ea580c", color: "#ffffff", padding: "0.1rem 0.4rem", borderRadius: "10px", fontSize: "0.62rem", fontWeight: 800 }}>POPULAR</span>
-                        </div>
-                        <div style={{ fontSize: "0.75rem", color: "#7c2d12" }}>Top search hero banner, verified blue badge, full merchant portal</div>
-                      </div>
-                      <div style={{ textAlign: "right" }}>
-                        <div style={{ fontSize: "1.1rem", fontWeight: 900, color: "#ea580c" }}>₹8,999</div>
-                        <span style={{ fontSize: "0.68rem", color: "#9a3412" }}>365 Days</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. SEO & Dynamic Sitemap Status */}
-                <div
-                  style={{
-                    background: "#ffffff",
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    padding: "1.5rem",
-                    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1.2rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9" }}>
-                    <Globe size={18} color="#6366f1" />
-                    <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                      Search Engine Optimization &amp; Sitemap
-                    </h3>
-                  </div>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-                    <div style={{ fontSize: "0.8rem", color: "#475569", lineHeight: 1.5 }}>
-                      The directory dynamically generates real-time XML sitemaps covering all business pages and category hubs for Google and Bing indexing.
-                    </div>
-
-                    <div style={{ background: "#f8faf8", padding: "0.75rem", borderRadius: "6px", border: "1px solid #e2ece5" }}>
-                      <div style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", marginBottom: "0.25rem" }}>
-                        Live Dynamic XML Sitemap URL
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-                        <code style={{ fontSize: "0.78rem", color: "#044324", wordBreak: "break-all" }}>
-                          http://localhost:5000/api/seo/sitemap
-                        </code>
-                        <a
-                          href="http://localhost:5000/api/seo/sitemap"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "0.3rem",
-                            fontSize: "0.72rem",
-                            padding: "0.25rem 0.55rem",
-                            background: "#044324",
-                            color: "#ffffff",
-                            borderRadius: "4px",
-                            textDecoration: "none",
-                            fontWeight: 700,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          <ExternalLink size={12} /> Open XML
-                        </a>
-                      </div>
-                    </div>
-
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
-                      <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "0.65rem", borderRadius: "6px" }}>
-                        <div style={{ fontSize: "0.68rem", color: "#166534", fontWeight: 700, textTransform: "uppercase" }}>Google Indexing</div>
-                        <div style={{ fontSize: "0.85rem", fontWeight: 800, color: "#15803d" }}>Sitemap Active</div>
-                      </div>
-                      <div style={{ background: "#f7fee7", border: "1px solid #d9f99d", padding: "0.65rem", borderRadius: "6px" }}>
-                        <div style={{ fontSize: "0.68rem", color: "#3f6212", fontWeight: 700, textTransform: "uppercase" }}>Indexed Businesses</div>
-                        <div style={{ fontSize: "0.85rem", fontWeight: 800, color: "#4d7c0f" }}>{allBusinesses.length} Listings</div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.75rem", color: "#059669", fontWeight: 600 }}>
-                      <CheckCircle2 size={14} /> Schema.org LocalBusiness structured JSON-LD enabled on all listings.
                     </div>
                   </div>
                 </div>
@@ -3920,9 +5292,9 @@ export default function AdminPage() {
       )}
 
       {/* ═══════════════════════════════════════════════════════
-          MODAL: ADD NEW BUSINESS DIRECTLY
+          MODAL: ADD / EDIT HERO BANNER
          ═══════════════════════════════════════════════════════ */}
-      {showAddModal && (
+      {showAddBannerModal && (
         <div
           style={{
             position: "fixed",
@@ -3941,10 +5313,10 @@ export default function AdminPage() {
               background: "#ffffff",
               borderRadius: "8px",
               width: "100%",
-              maxWidth: "680px",
-              maxHeight: "90vh",
+              maxWidth: "520px",
+              maxHeight: "86vh",
               overflowY: "auto",
-              padding: "1.75rem",
+              padding: "1.35rem 1.5rem",
               boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
             }}
           >
@@ -3953,831 +5325,366 @@ export default function AdminPage() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                marginBottom: "1.25rem",
-                paddingBottom: "0.75rem",
+                marginBottom: "0.95rem",
+                paddingBottom: "0.65rem",
                 borderBottom: "1px solid #e2e8f0",
               }}
             >
               <div>
-                <h3 style={{ fontSize: "1.25rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
-                  Add New Business Listing
+                <h3 style={{ fontSize: "1.08rem", fontWeight: 800, color: "#0f172a", margin: 0, display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <ImageIcon size={17} color="#044324" />
+                  {editingBanner ? `Edit Banner${editingBanner.title ? `: ${editingBanner.title}` : ""}` : "Add New Hero Banner"}
                 </h3>
-                <p style={{ fontSize: "0.8rem", color: "#64748b", margin: 0 }}>
-                  Publish directly to the verified Karnataka multi-city directory
+                <p style={{ fontSize: "0.75rem", color: "#64748b", margin: "0.15rem 0 0" }}>
+                  Appears in the homepage hero multi-banner slider
                 </p>
               </div>
               <button
-                onClick={() => setShowAddModal(false)}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "#64748b",
-                }}
+                type="button"
+                onClick={() => setShowAddBannerModal(false)}
+                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748b" }}
               >
                 <X size={20} />
               </button>
             </div>
 
-            {createdCredentials ? (
-              <div style={{ textAlign: "center", padding: "1rem 0" }}>
-                <div
-                  style={{
-                    width: "56px",
-                    height: "56px",
-                    borderRadius: "50%",
-                    background: "#ecfdf5",
-                    color: "#059669",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginBottom: "1rem",
-                    border: "1px solid #a7f3d0",
-                  }}
-                >
-                  <CheckCircle2 size={32} />
+            <form onSubmit={handleSaveBanner} style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                  Banner Headline / Title (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Leave blank for image-only banner, e.g. Doctors & Clinics"
+                  value={bannerTitle}
+                  onChange={(e) => setBannerTitle(e.target.value)}
+                  style={{ width: "100%", padding: "0.52rem 0.72rem", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "0.84rem" }}
+                />
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                    Short Subtitle (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Get Nearest Vendor"
+                    value={bannerSubtitle}
+                    onChange={(e) => setBannerSubtitle(e.target.value)}
+                    style={{ width: "100%", padding: "0.52rem 0.72rem", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "0.84rem" }}
+                  />
                 </div>
-                <h3 style={{ fontSize: "1.3rem", fontWeight: 800, color: "#0f172a", marginBottom: "0.3rem" }}>
-                  Business &amp; {createdCredentials.role === "admin" ? "Admin" : "Merchant"} Account Created!
-                </h3>
-                <p style={{ color: "#475569", fontSize: "0.88rem", maxWidth: "480px", margin: "0 auto 1.5rem", lineHeight: 1.5 }}>
-                  <strong>{createdCredentials.businessName}</strong> is published. Share these credentials with the user so they can sign in as {createdCredentials.role === "admin" ? "an Admin" : "a Merchant"}.
-                </p>
-
-                <div
-                  style={{
-                    background: "#f8fafc",
-                    border: "1.5px dashed #cbd5e1",
-                    borderRadius: "10px",
-                    padding: "1.25rem 1.5rem",
-                    textAlign: "left",
-                    marginBottom: "1.5rem",
-                  }}
-                >
-                  <div style={{ marginBottom: "0.75rem", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div>
-                      <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                        Account Holder
-                      </span>
-                      <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
-                        {createdCredentials.ownerName}
-                      </div>
-                    </div>
-                    <span
-                      style={{
-                        padding: "0.25rem 0.65rem",
-                        borderRadius: "999px",
-                        fontSize: "0.74rem",
-                        fontWeight: 800,
-                        background: createdCredentials.role === "admin" ? "#ecfccb" : "#dcfce7",
-                        color: createdCredentials.role === "admin" ? "#3f6212" : "#15803d",
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {createdCredentials.role === "admin" ? "Admin (/admin)" : "Merchant (/dashboard)"}
-                    </span>
-                  </div>
-
-                  <div style={{ marginBottom: "0.75rem" }}>
-                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Login Email
-                    </span>
-                    <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#044324" }}>
-                      {createdCredentials.email}
-                    </div>
-                  </div>
-
-                  <div style={{ marginBottom: "0.75rem" }}>
-                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Temporary Login Password
-                    </span>
-                    <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#ea580c", fontFamily: "monospace", letterSpacing: "0.05em" }}>
-                      {createdCredentials.temporaryPassword}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                      Login URL
-                    </span>
-                    <div style={{ fontSize: "0.85rem", color: "#475569" }}>
-                      {typeof window !== "undefined" ? `${window.location.origin}/auth/login` : "/auth/login"}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const roleLabel = createdCredentials.role === "admin" ? "Admin (/admin)" : "Merchant (/dashboard)";
-                      const text = `Vishwaas — Portal Login Credentials\nBusiness: ${createdCredentials.businessName}\nAssigned Role: ${roleLabel}\nAccount Holder: ${createdCredentials.ownerName}\nLogin Email: ${createdCredentials.email}\nPassword: ${createdCredentials.temporaryPassword}\nLogin URL: ${window.location.origin}/auth/login`;
-                      navigator.clipboard.writeText(text);
-                      setCopiedSuccess(true);
-                      setTimeout(() => setCopiedSuccess(false), 2500);
-                    }}
+                <div>
+                  <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                    Badge Label (Fixed)
+                  </label>
+                  <div
+                    aria-readonly="true"
+                    title="Fixed across all banners"
                     style={{
-                      background: copiedSuccess ? "#059669" : "#0f172a",
-                      color: "#ffffff",
-                      border: "none",
-                      padding: "0.65rem 1.25rem",
+                      width: "100%",
+                      padding: "0.52rem 0.72rem",
+                      border: "1px solid #e2e8f0",
                       borderRadius: "6px",
+                      fontSize: "0.84rem",
                       fontWeight: 700,
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.45rem",
-                      fontSize: "0.85rem",
-                      transition: "background 0.2s ease",
+                      color: "#044324",
+                      background: "#f1f6f2",
+                      cursor: "not-allowed",
+                      userSelect: "none",
                     }}
                   >
-                    {copiedSuccess ? <Check size={16} /> : <Copy size={16} />}
-                    {copiedSuccess ? "Credentials Copied!" : "Copy Credentials"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCreatedCredentials(null);
-                      setShowAddModal(false);
-                      resetAddBizForm();
-                    }}
-                    style={{
-                      background: "#ea580c",
-                      color: "#ffffff",
-                      border: "none",
-                      padding: "0.65rem 1.4rem",
-                      borderRadius: "6px",
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      fontSize: "0.85rem",
-                    }}
-                  >
-                    Done
-                  </button>
+                    Vishwaas Verified
+                  </div>
                 </div>
               </div>
-            ) : (
-              <form onSubmit={handleAdminCreateBusiness} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                {/* ── Section 1: Merchant Owner Credentials ── */}
-                <div
-                  style={{
-                    background: "#f8fafc",
-                    border: "1.5px solid #e2e8f0",
-                    borderRadius: "8px",
-                    padding: "1rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.75rem",
-                  }}
-                >
-                  <div>
-                    <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                      <Key size={15} color="#ea580c" /> Merchant Login Credentials *
-                    </span>
-                    <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
-                      These credentials allow the merchant to sign in to /dashboard
-                    </span>
-                  </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Owner Full Name
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Ramesh Hegde"
-                        value={newOwnerName}
-                        onChange={(e) => setNewOwnerName(e.target.value)}
-                        style={{
-                          width: "100%",
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
+              <div>
+                <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                  Link to Business (Optional — clicking banner opens this business page)
+                </label>
+                {(() => {
+                  const sourceList = bannerBizOptions.length > 0 ? bannerBizOptions : allBusinesses;
+                  const selectedBiz = bannerLinkUrl
+                    ? sourceList.find((b) => `/business/${b.slug}` === bannerLinkUrl)
+                    : null;
+                  const q = bannerBizSearch.trim().toLowerCase();
+                  const filteredBizList = q
+                    ? sourceList.filter(
+                        (b) =>
+                          String(b.name || "").toLowerCase().includes(q) ||
+                          String(b.categoryName || "").toLowerCase().includes(q) ||
+                          String(b.location?.city || "").toLowerCase().includes(q) ||
+                          String(b.location?.area || "").toLowerCase().includes(q)
+                      )
+                    : [];
 
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Owner Login Email *
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="e.g. owner@business.com"
-                        value={newOwnerEmail}
-                        onChange={(e) => setNewOwnerEmail(e.target.value)}
-                        style={{
-                          width: "100%",
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Owner Login Password *
-                      </label>
-                      <div style={{ position: "relative" }}>
-                        <input
-                          type={showPassword ? "text" : "password"}
-                          required
-                          minLength={6}
-                          placeholder="Min 6 characters"
-                          value={newOwnerPassword}
-                          onChange={(e) => setNewOwnerPassword(e.target.value)}
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                      {bannerLinkUrl && (
+                        <div
                           style={{
-                            width: "100%",
-                            padding: "0.55rem 2.2rem 0.55rem 0.75rem",
-                            border: "1px solid #cbd5e1",
-                            borderRadius: "6px",
-                            fontSize: "0.85rem",
-                            fontFamily: showPassword ? "monospace" : "inherit",
-                            background: "#ffffff",
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          style={{
-                            position: "absolute",
-                            right: "0.5rem",
-                            top: "50%",
-                            transform: "translateY(-50%)",
-                            background: "transparent",
-                            border: "none",
-                            cursor: "pointer",
-                            color: "#64748b",
-                            padding: "0.2rem",
-                          }}
-                        >
-                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Owner Personal Phone
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Defaults to business phone"
-                        value={newOwnerPhone}
-                        onChange={(e) => setNewOwnerPhone(e.target.value)}
-                        style={{
-                          width: "100%",
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* ── Section 2: Compulsory Business Details (Quick Onboarding) ── */}
-                <div
-                  style={{
-                    background: "#f8faf8",
-                    border: "1.5px solid #c3d7cb",
-                    borderRadius: "8px",
-                    padding: "1rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.75rem",
-                  }}
-                >
-                  <div>
-                    <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                      <Building2 size={15} color="#044324" /> Essential Business Details *
-                    </span>
-                    <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
-                      Compulsory listing &amp; subscription setup. All remaining details are optional and editable by the business owner after login.
-                    </span>
-                  </div>
-
-                  {/* Business Name & Official Phone */}
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Business / Clinic / Shop Name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Manipal Super Specialty Hospital"
-                        value={newBizProfile.name}
-                        onChange={(e) => setNewBizProfile({ ...newBizProfile, name: e.target.value })}
-                        style={{
-                          width: "100%",
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Official Phone Number *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. +91 94481 00000"
-                        value={newBizProfile.phone}
-                        onChange={(e) => setNewBizProfile({ ...newBizProfile, phone: e.target.value })}
-                        style={{
-                          width: "100%",
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Category & Subcategory */}
-                  {(() => {
-                    const selectedCat = categoriesList.find(
-                      (c) => c._id === newBizProfile.category || c.slug === newBizProfile.category
-                    );
-                    const subs: string[] = Array.isArray(selectedCat?.subcategories)
-                      ? selectedCat.subcategories
-                      : [];
-                    return (
-                      <div style={{ display: "grid", gridTemplateColumns: subs.length > 0 ? "1fr 1fr" : "1fr", gap: "0.75rem" }}>
-                        <div>
-                          <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                            Service Category *
-                          </label>
-                          <CustomSelect
-                            value={newBizProfile.category}
-                            onChange={(val) => setNewBizProfile({ ...newBizProfile, category: val, subcategory: "" })}
-                            leftIcon={<Layers size={14} color="#047857" />}
-                            options={categoriesList.map((c) => ({ value: c._id, label: c.name }))}
-                          />
-                        </div>
-
-                        {subs.length > 0 && (
-                          <div>
-                            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                              Subcategory (Optional)
-                            </label>
-                            <CustomSelect
-                              value={newBizProfile.subcategory}
-                              onChange={(val) => setNewBizProfile({ ...newBizProfile, subcategory: val })}
-                              options={[
-                                { value: "", label: "-- Select Subcategory --" },
-                                ...subs.map((sub) => ({ value: sub, label: sub })),
-                              ]}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {/* City & Locality / Area */}
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        City *
-                      </label>
-                      <CustomSelect
-                        value={newBizProfile.city}
-                        onChange={(val) => setNewBizProfile({ ...newBizProfile, city: val })}
-                        leftIcon={<MapPin size={14} color="#65a30d" />}
-                        options={cities.map((c) => ({ value: c.name, label: c.name }))}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Locality / Area *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Kuvempu Road or Durgigudi"
-                        value={newBizProfile.area}
-                        onChange={(e) => setNewBizProfile({ ...newBizProfile, area: e.target.value })}
-                        style={{
-                          width: "100%",
-                          padding: "0.55rem 0.75rem",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          fontSize: "0.85rem",
-                          background: "#ffffff",
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Subscription Plan & Badges */}
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.75rem" }}>
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
-                        Subscription Plan *
-                      </label>
-                      <CustomSelect
-                        value={newBizPlan}
-                        onChange={(v) => setNewBizPlan(v as any)}
-                        options={[
-                          { value: "1 year", label: "1 Year (₹8,999)" },
-                          { value: "6 months", label: "6 Months (₹4,999)" },
-                          { value: "1 month", label: "1 Month (₹999)" },
-                        ]}
-                      />
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", paddingTop: "1.4rem" }}>
-                      <input
-                        type="checkbox"
-                        id="isVerified"
-                        checked={newBizVerified}
-                        onChange={(e) => setNewBizVerified(e.target.checked)}
-                        style={{ width: "16px", height: "16px", cursor: "pointer" }}
-                      />
-                      <label htmlFor="isVerified" style={{ fontSize: "0.82rem", fontWeight: 600, color: "#0f172a", cursor: "pointer" }}>
-                        Verified Badge
-                      </label>
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", paddingTop: "1.4rem" }}>
-                      <input
-                        type="checkbox"
-                        id="isFeatured"
-                        checked={newBizFeatured}
-                        onChange={(e) => setNewBizFeatured(e.target.checked)}
-                        style={{ width: "16px", height: "16px", cursor: "pointer" }}
-                      />
-                      <label htmlFor="isFeatured" style={{ fontSize: "0.82rem", fontWeight: 600, color: "#0f172a", cursor: "pointer" }}>
-                        Featured (Top Partner)
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ── Section 3: Optional Details & Media (Collapsible) ── */}
-                <button
-                  type="button"
-                  onClick={() => setShowAddOptionalDetails((prev) => !prev)}
-                  style={{
-                    width: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "0.7rem 0.95rem",
-                    background: "#ffffff",
-                    border: "1px dashed #94a3b8",
-                    borderRadius: "8px",
-                    cursor: "pointer",
-                    fontSize: "0.8rem",
-                    fontWeight: 700,
-                    color: "#044324",
-                  }}
-                >
-                  <span>
-                    {showAddOptionalDetails
-                      ? "Hide Optional Details & Images"
-                      : "+ Add Optional Details & Images (Optional — Business owner can edit after login)"}
-                  </span>
-                  <span>{showAddOptionalDetails ? "−" : "+"}</span>
-                </button>
-
-                {showAddOptionalDetails && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                    <BusinessProfileFields
-                      mode="optional-only"
-                      value={newBizProfile}
-                      onChange={setNewBizProfile}
-                      onRequestRemove={confirmRemove}
-                      categories={categoriesList}
-                      cities={cities}
-                    />
-
-                    {/* Media & Images */}
-                    <div
-                      style={{
-                        background: "#f8fafc",
-                        border: "1.5px solid #e2e8f0",
-                        borderRadius: "8px",
-                        padding: "1rem",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "0.85rem",
-                      }}
-                    >
-                      <div>
-                        <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "#0f172a", display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                          <ImageIcon size={15} color="#044324" /> Business Media &amp; Images (Optional)
-                        </span>
-                        <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
-                          Upload storefront cover banner, business logo, and photo gallery
-                        </span>
-                      </div>
-
-                  {/* Storefront Cover Banner */}
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-                      <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
-                        Storefront Cover Banner
-                      </label>
-                      <label
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "0.35rem",
-                          padding: "0.45rem 0.85rem",
-                          background: "#ffffff",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "#044324",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        <Upload size={14} /> {newBizCoverImage ? "Change Banner" : "Browse Banner"}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          style={{ display: "none" }}
-                          onChange={(e) => handleSingleImageUpload(e, setNewBizCoverImage, "businesses/covers")}
-                        />
-                      </label>
-                    </div>
-                    {newBizCoverImage && (
-                      <div style={{ marginTop: "0.4rem", position: "relative", width: "100%", height: "130px", borderRadius: "6px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
-                        <img src={newBizCoverImage} alt="Cover Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            confirmRemove(
-                              "Remove Cover Banner?",
-                              "Are you sure you want to remove the storefront cover banner?",
-                              () => setNewBizCoverImage("")
-                            )
-                          }
-                          title="Remove Cover Image"
-                          style={{
-                            position: "absolute",
-                            top: "6px",
-                            right: "6px",
-                            background: "rgba(0,0,0,0.65)",
-                            color: "#ffffff",
-                            border: "none",
-                            borderRadius: "50%",
-                            width: "22px",
-                            height: "22px",
                             display: "flex",
                             alignItems: "center",
-                            justifyContent: "center",
-                            cursor: "pointer",
+                            justifyContent: "space-between",
+                            gap: "0.5rem",
+                            padding: "0.48rem 0.7rem",
+                            background: "#ecfdf5",
+                            border: "1px solid #a7f3d0",
+                            borderRadius: "6px",
+                            fontSize: "0.8rem",
+                            color: "#044324",
+                            fontWeight: 700,
                           }}
                         >
-                          <X size={13} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Business Logo */}
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-                      <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155" }}>
-                        Business Logo / Profile Icon
-                      </label>
-                      <label
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "0.35rem",
-                          padding: "0.45rem 0.85rem",
-                          background: "#ffffff",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "#044324",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        <Upload size={14} /> {newBizLogo ? "Change Logo" : "Browse Logo"}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          style={{ display: "none" }}
-                          onChange={(e) => handleSingleImageUpload(e, setNewBizLogo, "businesses/logos")}
-                        />
-                      </label>
-                    </div>
-                    {newBizLogo && (
-                      <div style={{ marginTop: "0.4rem", display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                        <div style={{ position: "relative", width: "64px", height: "64px", borderRadius: "8px", overflow: "hidden", border: "1px solid #cbd5e1" }}>
-                          <img src={newBizLogo} alt="Logo Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            <Building2 size={14} style={{ flexShrink: 0 }} />
+                            {selectedBiz
+                              ? `${selectedBiz.name}${selectedBiz.location?.city ? ` (${selectedBiz.location.city})` : ""}`
+                              : bannerLinkUrl}
+                          </span>
                           <button
                             type="button"
-                            onClick={() =>
-                              confirmRemove(
-                                "Remove Business Logo?",
-                                "Are you sure you want to remove the business logo?",
-                                () => setNewBizLogo("")
-                              )
-                            }
-                            title="Remove Logo"
+                            onClick={() => setBannerLinkUrl("")}
+                            title="Remove linked business"
                             style={{
-                              position: "absolute",
-                              top: "2px",
-                              right: "2px",
-                              background: "rgba(0,0,0,0.65)",
-                              color: "#ffffff",
+                              background: "transparent",
                               border: "none",
-                              borderRadius: "50%",
-                              width: "18px",
-                              height: "18px",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
+                              color: "#dc2626",
                               cursor: "pointer",
+                              fontSize: "0.74rem",
+                              fontWeight: 700,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "0.2rem",
+                              flexShrink: 0,
                             }}
                           >
-                            <X size={11} />
+                            <X size={13} /> Clear
                           </button>
                         </div>
-                        <span style={{ fontSize: "0.75rem", color: "#64748b" }}>Displayed on listing badges & directory search cards</span>
-                      </div>
-                    )}
-                  </div>
+                      )}
 
-                  {/* Photo Gallery */}
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-                      <div>
-                        <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#334155", display: "block" }}>
-                          Photo Gallery (Portfolio, Menu, Facilities)
-                        </label>
-                        <span style={{ fontSize: "0.72rem", color: "#64748b" }}>
-                          {newBizGallery.length} photo{newBizGallery.length === 1 ? "" : "s"} added
-                        </span>
-                      </div>
-                      <label
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "0.35rem",
-                          padding: "0.45rem 0.85rem",
-                          background: "#ffffff",
-                          border: "1px solid #cbd5e1",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "#044324",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        <Upload size={14} /> Browse Photos
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          style={{ display: "none" }}
-                          onChange={(e) =>
-                            handleMultipleImageUpload(e, (urls) => {
-                              setNewBizGallery([...newBizGallery, ...urls]);
-                            })
-                          }
+                      <div style={{ position: "relative" }}>
+                        <Search
+                          size={14}
+                          color="#64748b"
+                          style={{ position: "absolute", left: "0.68rem", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}
                         />
-                      </label>
-                    </div>
-
-                    {newBizGallery.length > 0 && (
-                      <div
-                        style={{
-                          marginTop: "0.6rem",
-                          display: "grid",
-                          gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))",
-                          gap: "0.5rem",
-                          padding: "0.5rem",
-                          background: "#ffffff",
-                          borderRadius: "6px",
-                          border: "1px solid #e2e8f0",
-                        }}
-                      >
-                        {newBizGallery.map((imgUrl, idx) => (
-                          <div
-                            key={idx}
-                            style={{
-                              position: "relative",
-                              height: "65px",
-                              borderRadius: "4px",
-                              overflow: "hidden",
-                              border: "1px solid #cbd5e1",
-                            }}
-                          >
-                            <img src={imgUrl} alt={`Gallery ${idx + 1}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                confirmRemove(
-                                  "Remove Gallery Photo?",
-                                  "Are you sure you want to remove this photo from the gallery?",
-                                  () => setNewBizGallery(newBizGallery.filter((_, i) => i !== idx))
-                                )
-                              }
-                              title="Remove photo"
-                              style={{
-                                position: "absolute",
-                                top: "2px",
-                                right: "2px",
-                                background: "rgba(0,0,0,0.65)",
-                                color: "#ffffff",
-                                border: "none",
-                                borderRadius: "50%",
-                                width: "18px",
-                                height: "18px",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                cursor: "pointer",
-                              }}
-                            >
-                              <X size={11} />
-                            </button>
-                          </div>
-                        ))}
+                        <input
+                          type="text"
+                          placeholder="Search business by name, category, or city..."
+                          value={bannerBizSearch}
+                          onChange={(e) => setBannerBizSearch(e.target.value)}
+                          style={{
+                            width: "100%",
+                            padding: "0.5rem 0.72rem 0.5rem 2rem",
+                            border: "1px solid #cbd5e1",
+                            borderRadius: "6px",
+                            fontSize: "0.82rem",
+                          }}
+                        />
                       </div>
-                    )}
-                  </div>
-                </div>
-                  </div>
-                )}
 
-                {/* Submit Buttons */}
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddModal(false);
-                      resetAddBizForm();
-                    }}
+                      {q.length > 0 && filteredBizList.length > 0 && (
+                        <div
+                          style={{
+                            maxHeight: "145px",
+                            overflowY: "auto",
+                            border: "1px solid #e2e8f0",
+                            borderRadius: "6px",
+                            background: "#f8faf8",
+                          }}
+                        >
+                          {filteredBizList.slice(0, 25).map((biz) => {
+                            const targetPath = `/business/${biz.slug}`;
+                            const isPicked = bannerLinkUrl === targetPath;
+                            return (
+                              <button
+                                key={biz._id || biz.slug}
+                                type="button"
+                                onClick={() => {
+                                  setBannerLinkUrl(targetPath);
+                                  setBannerBizSearch("");
+                                }}
+                                style={{
+                                  width: "100%",
+                                  textAlign: "left",
+                                  padding: "0.48rem 0.7rem",
+                                  background: isPicked ? "#dcfce7" : "#ffffff",
+                                  border: "none",
+                                  borderBottom: "1px solid #f1f5f9",
+                                  cursor: "pointer",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  gap: "0.5rem",
+                                }}
+                              >
+                                <span style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "#0f172a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                    {biz.name}
+                                  </div>
+                                  <div style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                                    {biz.categoryName || "Business"} • {biz.location?.area ? `${biz.location.area}, ` : ""}{biz.location?.city || "Shivamogga"}
+                                  </div>
+                                </span>
+                                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: isPicked ? "#044324" : "#047857", flexShrink: 0 }}>
+                                  {isPicked ? "Selected ✓" : "Select"}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.3rem" }}>
+                  Banner Card Theme Color
+                </label>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
+                  {BANNER_COLOR_PRESETS.map((preset) => {
+                    const selected = bannerAccentColor === preset.hex;
+                    const isNone = preset.hex === "none";
+                    return (
+                      <button
+                        key={preset.hex}
+                        type="button"
+                        onClick={() => setBannerAccentColor(preset.hex)}
+                        title={preset.label}
+                        aria-label={preset.label}
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          borderRadius: "50%",
+                          background: isNone
+                            ? "linear-gradient(135deg, transparent 44%, #ef4444 44%, #ef4444 56%, transparent 56%), #ffffff"
+                            : preset.hex,
+                          border: selected ? "3px solid #0f172a" : "2px solid #cbd5e1",
+                          cursor: "pointer",
+                          boxShadow: selected ? "0 0 0 2px #ffffff inset" : "none",
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={bannerIsActive}
+                    onChange={(e) => setBannerIsActive(e.target.checked)}
+                    style={{ width: "16px", height: "16px", accentColor: "#044324" }}
+                  />
+                  Show in Hero Slider
+                </label>
+              </div>
+
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+                  <label style={{ fontSize: "0.76rem", fontWeight: 700, color: "#334155" }}>
+                    Banner Image * (Auto-scaled &le;1MB)
+                  </label>
+                  <label
                     style={{
-                      padding: "0.6rem 1.2rem",
-                      background: "#f1f5f9",
-                      border: "1px solid #cbd5e1",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.38rem 0.8rem",
+                      background: "#f1f6f2",
+                      color: "#044324",
+                      border: "1px solid #c3d7cb",
                       borderRadius: "6px",
-                      fontWeight: 600,
-                      fontSize: "0.85rem",
+                      fontSize: "0.76rem",
+                      fontWeight: 700,
                       cursor: "pointer",
                     }}
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingBiz}
-                    style={{
-                      padding: "0.6rem 1.4rem",
-                      background: "#044324",
-                      color: "#ffffff",
-                      border: "none",
-                      borderRadius: "6px",
-                      fontWeight: 700,
-                      fontSize: "0.85rem",
-                      cursor: submittingBiz ? "not-allowed" : "pointer",
-                      opacity: submittingBiz ? 0.7 : 1,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.4rem",
-                    }}
-                  >
-                    <Key size={14} />
-                    {submittingBiz ? "Publishing & Provisioning..." : "Publish Business & Issue Credentials"}
-                  </button>
+                    <Upload size={13} />
+                    {uploadingBannerImg ? "Uploading..." : bannerImage ? "Change Image" : "Upload Image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={handleBannerImageUpload}
+                    />
+                  </label>
                 </div>
-              </form>
-            )}
+
+                {bannerImage ? (
+                  <div style={{ position: "relative", height: "120px", borderRadius: "8px", overflow: "hidden", border: "1px solid #cbd5e1", background: bannerAccentColor === "none" ? "#0f172a" : bannerAccentColor }}>
+                    <img src={bannerImage} alt="Banner preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <div
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        background:
+                          bannerAccentColor === "none"
+                            ? bannerTitle || bannerSubtitle
+                              ? "linear-gradient(95deg, rgba(15,23,42,0.52) 0%, rgba(15,23,42,0.18) 55%, transparent 100%)"
+                              : "none"
+                            : bannerTitle || bannerSubtitle
+                            ? `linear-gradient(95deg, ${bannerAccentColor}e8 0%, ${bannerAccentColor}99 50%, rgba(2,44,23,0.18) 100%)`
+                            : `linear-gradient(180deg, rgba(2,44,23,0.04) 0%, ${bannerAccentColor}38 100%)`,
+                      }}
+                    />
+                    {(bannerTitle || bannerSubtitle) && (
+                      <div style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "#fff", maxWidth: "68%" }}>
+                        {bannerTitle && <div style={{ fontSize: "0.95rem", fontWeight: 800 }}>{bannerTitle}</div>}
+                        {bannerSubtitle && <div style={{ fontSize: "0.74rem", opacity: 0.9 }}>{bannerSubtitle}</div>}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ padding: "1rem", textAlign: "center", background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "6px", fontSize: "0.78rem", color: "#64748b" }}>
+                    Upload a banner image (recommended landscape photo)
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.65rem", marginTop: "0.35rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowAddBannerModal(false)}
+                  style={{
+                    padding: "0.55rem 1.05rem",
+                    background: "#f1f5f9",
+                    color: "#334155",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "6px",
+                    fontWeight: 600,
+                    fontSize: "0.84rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBanner || uploadingBannerImg}
+                  style={{
+                    padding: "0.55rem 1.35rem",
+                    background: "#044324",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "6px",
+                    fontWeight: 700,
+                    fontSize: "0.84rem",
+                    cursor: savingBanner || uploadingBannerImg ? "not-allowed" : "pointer",
+                    opacity: savingBanner || uploadingBannerImg ? 0.7 : 1,
+                  }}
+                >
+                  {savingBanner ? "Saving..." : editingBanner ? "Save Changes" : "Add Banner"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -4834,7 +5741,6 @@ export default function AdminPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 <Link
                   href={`/business/${editModalBiz.slug}`}
-                  target="_blank"
                   style={{
                     fontSize: "0.74rem",
                     fontWeight: 700,
@@ -5495,135 +6401,77 @@ export default function AdminPage() {
                   <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.5rem" }}>
                     Renew / Extend Subscription
                   </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.6rem" }}>
-                    <button
-                      type="button"
-                      disabled={savingSubscription}
-                      onClick={() => handleRenewBusinessPlan(editModalBiz._id, "1 month")}
-                      style={{
-                        padding: "0.75rem 0.5rem",
-                        background: "#ffffff",
-                        border: "1.5px solid #cbd5e1",
-                        borderRadius: "6px",
-                        cursor: savingSubscription ? "not-allowed" : "pointer",
-                        fontWeight: 700,
-                        fontSize: "0.8rem",
-                        color: "#0f172a",
-                      }}
-                    >
-                      1 Month<br />
-                      <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 600 }}>&#8377;999</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingSubscription}
-                      onClick={() => handleRenewBusinessPlan(editModalBiz._id, "6 months")}
-                      style={{
-                        padding: "0.75rem 0.5rem",
-                        background: "#ffffff",
-                        border: "1.5px solid #cbd5e1",
-                        borderRadius: "6px",
-                        cursor: savingSubscription ? "not-allowed" : "pointer",
-                        fontWeight: 700,
-                        fontSize: "0.8rem",
-                        color: "#0f172a",
-                      }}
-                    >
-                      6 Months<br />
-                      <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 600 }}>&#8377;4,999</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingSubscription}
-                      onClick={() => handleRenewBusinessPlan(editModalBiz._id, "1 year")}
-                      style={{
-                        padding: "0.75rem 0.5rem",
-                        background: "#fef3c7",
-                        border: "1.5px solid #f59e0b",
-                        borderRadius: "6px",
-                        cursor: savingSubscription ? "not-allowed" : "pointer",
-                        fontWeight: 800,
-                        fontSize: "0.8rem",
-                        color: "#92400e",
-                      }}
-                    >
-                      1 Year<br />
-                      <span style={{ fontSize: "0.72rem", color: "#b45309", fontWeight: 700 }}>&#8377;8,999</span>
-                    </button>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.6rem" }}>
+                    {subscriptionPlans.length === 0 ? (
+                      <div style={{ gridColumn: "1 / -1", padding: "0.75rem", background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "6px", fontSize: "0.76rem", color: "#64748b", textAlign: "center" }}>
+                        No subscription plans configured. Add plans in Settings &rarr; Subscription Plans.
+                      </div>
+                    ) : (
+                      subscriptionPlans.map((plan) => {
+                        const unitTitle =
+                          plan.durationUnit === "year"
+                            ? plan.durationValue === 1
+                              ? "Year"
+                              : "Years"
+                            : plan.durationValue === 1
+                              ? "Month"
+                              : "Months";
+                        return (
+                          <button
+                            key={plan._id}
+                            type="button"
+                            disabled={savingSubscription}
+                            onClick={() => {
+                              const { planDuration, amount, expiryDate } = computeRenewalDetails(
+                                "custom",
+                                editModalBiz.subscription?.expiryDate,
+                                plan.durationValue,
+                                plan.durationUnit === "year" ? "years" : "months",
+                                String(plan.price)
+                              );
+                              showConfirm({
+                                tone: "warning",
+                                title: "Confirm Subscription Renewal?",
+                                message: `Renew "${editModalBiz.name}" for ${planDuration} (₹${amount.toLocaleString()})? New expiry date will be ${formatDate(expiryDate)}.`,
+                                confirmLabel: "Confirm Renewal",
+                                onConfirm: async () => {
+                                  setNoticeDialog(null);
+                                  setSavingSubscription(true);
+                                  try {
+                                    await applyBusinessRenewal(editModalBiz._id, planDuration, amount, expiryDate);
+                                    setEditModalBiz(null);
+                                    showNotice("success", "Subscription Renewed", `Listing subscription renewed for ${planDuration}.`);
+                                  } catch (err: any) {
+                                    showNotice("danger", "Renewal Failed", err.message || "Failed to renew subscription.");
+                                  } finally {
+                                    setSavingSubscription(false);
+                                  }
+                                },
+                              });
+                            }}
+                            style={{
+                              padding: "0.75rem 0.5rem",
+                              background: "#ffffff",
+                              border: "1.5px solid #cbd5e1",
+                              borderRadius: "6px",
+                              cursor: savingSubscription ? "not-allowed" : "pointer",
+                              fontWeight: 700,
+                              fontSize: "0.8rem",
+                              color: "#0f172a",
+                            }}
+                          >
+                            {plan.durationValue} {unitTitle}<br />
+                            <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 600 }}>
+                              &#8377;{Number(plan.price).toLocaleString()}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
 
-                {/* Visibility & Verification Toggles */}
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.5rem" }}>
-                    Directory Badges &amp; Actions
-                  </label>
-                  <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await handleToggleVerified(editModalBiz._id, editModalBiz.isVerified);
-                        setEditModalBiz({ ...editModalBiz, isVerified: !editModalBiz.isVerified });
-                      }}
-                      style={{
-                        padding: "0.5rem 0.9rem",
-                        background: editModalBiz.isVerified ? "#dcfce7" : "#f1f6f2",
-                        color: editModalBiz.isVerified ? "#15803d" : "#475569",
-                        border: "1px solid #c3d7cb",
-                        borderRadius: "6px",
-                        fontWeight: 700,
-                        fontSize: "0.8rem",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {editModalBiz.isVerified ? "✓ Verified Merchant" : "Mark as Verified"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await handleToggleFeatured(editModalBiz._id, editModalBiz.isFeatured);
-                        setEditModalBiz({ ...editModalBiz, isFeatured: !editModalBiz.isFeatured });
-                      }}
-                      style={{
-                        padding: "0.5rem 0.9rem",
-                        background: editModalBiz.isFeatured ? "#ecfccb" : "#f1f5f9",
-                        color: editModalBiz.isFeatured ? "#3f6212" : "#475569",
-                        border: "1px solid #cbd5e1",
-                        borderRadius: "6px",
-                        fontWeight: 700,
-                        fontSize: "0.8rem",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {editModalBiz.isFeatured ? "★ Top Partner" : "Set as Top Partner"}
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleDeleteBusiness(editModalBiz._id, editModalBiz.name, () => setEditModalBiz(null))
-                    }
-                    style={{
-                      padding: "0.55rem 0.9rem",
-                      background: "#fee2e2",
-                      color: "#b91c1c",
-                      border: "none",
-                      borderRadius: "6px",
-                      fontWeight: 700,
-                      fontSize: "0.8rem",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                    }}
-                  >
-                    <Trash2 size={14} /> Delete Listing
-                  </button>
-
+                <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
                   <button
                     type="button"
                     onClick={() => setEditModalBiz(null)}
@@ -5938,57 +6786,60 @@ export default function AdminPage() {
                   Select Renewal Type
                 </label>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
-                  {[
-                    { id: "1 year" as const, title: "1 Year", sub: "365 Days • ₹8,999", tag: "POPULAR" },
-                    { id: "6 months" as const, title: "6 Months", sub: "180 Days • ₹4,999" },
-                    { id: "1 month" as const, title: "1 Month", sub: "30 Days • ₹999" },
-                    { id: "custom" as const, title: "Other / Custom", sub: "Custom duration & fee" },
-                  ].map((opt) => {
-                    const isSelected = renewPlanOption === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setRenewPlanOption(opt.id)}
-                        style={{
-                          textAlign: "left",
-                          padding: "0.7rem 0.85rem",
-                          borderRadius: "8px",
-                          border: isSelected ? "1.5px solid #044324" : "1px solid #cbd5e1",
-                          background: isSelected ? "#ecfdf5" : "#ffffff",
-                          cursor: "pointer",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "0.2rem",
-                          transition: "all 0.15s ease",
-                        }}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.35rem" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "0.6rem" }}>
+                  {subscriptionPlans.length === 0 ? (
+                    <div style={{ gridColumn: "1 / -1", padding: "0.85rem", background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "8px", fontSize: "0.78rem", color: "#64748b", textAlign: "center" }}>
+                      No subscription plans configured. Add plans in Settings &rarr; Subscription Plans.
+                    </div>
+                  ) : (
+                    subscriptionPlans.map((plan) => {
+                      const unitTitle =
+                        plan.durationUnit === "year"
+                          ? plan.durationValue === 1
+                            ? "Year"
+                            : "Years"
+                          : plan.durationValue === 1
+                            ? "Month"
+                            : "Months";
+                      const targetUnit = plan.durationUnit === "year" ? "years" : "months";
+                      const isSelected =
+                        renewPlanOption === "custom" &&
+                        renewCustomValue === plan.durationValue &&
+                        renewCustomUnit === targetUnit &&
+                        renewCustomAmount === String(plan.price);
+                      return (
+                        <button
+                          key={plan._id}
+                          type="button"
+                          onClick={() => {
+                            setRenewPlanOption("custom");
+                            setRenewCustomValue(plan.durationValue);
+                            setRenewCustomUnit(targetUnit);
+                            setRenewCustomAmount(String(plan.price));
+                          }}
+                          style={{
+                            textAlign: "left",
+                            padding: "0.7rem 0.85rem",
+                            borderRadius: "8px",
+                            border: isSelected ? "1.5px solid #044324" : "1px solid #cbd5e1",
+                            background: isSelected ? "#ecfdf5" : "#ffffff",
+                            cursor: "pointer",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "0.2rem",
+                            transition: "all 0.15s ease",
+                          }}
+                        >
                           <span style={{ fontSize: "0.86rem", fontWeight: 800, color: isSelected ? "#044324" : "#0f172a" }}>
-                            {opt.title}
+                            {plan.durationValue} {unitTitle}
                           </span>
-                          {opt.tag && (
-                            <span
-                              style={{
-                                fontSize: "0.6rem",
-                                fontWeight: 800,
-                                padding: "0.1rem 0.4rem",
-                                borderRadius: "999px",
-                                background: "#65a30d",
-                                color: "#ffffff",
-                              }}
-                            >
-                              {opt.tag}
-                            </span>
-                          )}
-                        </div>
-                        <span style={{ fontSize: "0.73rem", color: isSelected ? "#047857" : "#64748b", fontWeight: 600 }}>
-                          {opt.sub}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span style={{ fontSize: "0.73rem", color: isSelected ? "#047857" : "#64748b", fontWeight: 600 }}>
+                            &#8377;{Number(plan.price).toLocaleString()}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
@@ -6140,8 +6991,817 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* ═══════════════════════════════════════════════════════
+          MODAL: IMPORT BUSINESSES FROM BACKUP (.JSON)
+         ═══════════════════════════════════════════════════════ */}
+      {showImportModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.65)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "8px",
+              width: "100%",
+              maxWidth: "560px",
+              maxHeight: "88vh",
+              overflowY: "auto",
+              padding: "1.4rem 1.6rem",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.28)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "0.85rem",
+                paddingBottom: "0.7rem",
+                borderBottom: "1px solid #e2e8f0",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "0.55rem" }}>
+                <Upload size={19} color="#044324" />
+                <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "#0f172a" }}>
+                  Import Businesses from Backup
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                style={{
+                  background: "#f1f5f9",
+                  border: "none",
+                  borderRadius: "6px",
+                  padding: "0.35rem",
+                  cursor: "pointer",
+                  color: "#475569",
+                  display: "inline-flex",
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p style={{ fontSize: "0.82rem", color: "#475569", margin: "0 0 1rem", lineHeight: 1.55 }}>
+              Select a <code style={{ background: "#f1f5f9", padding: "0.1rem 0.35rem", borderRadius: "4px" }}>.json</code> backup file downloaded from Platform Settings (or from <code style={{ background: "#f1f5f9", padding: "0.1rem 0.35rem", borderRadius: "4px" }}>backend/backups/</code>) to restore businesses, categories, cities, credentials, and subscriptions.
+            </p>
+
+            <div style={{ marginBottom: "1rem" }}>
+              <label
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "0.45rem",
+                  padding: "1.25rem",
+                  border: "1.5px dashed #044324",
+                  borderRadius: "8px",
+                  background: "#f8faf8",
+                  cursor: "pointer",
+                  textAlign: "center",
+                }}
+              >
+                <Upload size={22} color="#044324" />
+                <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#044324" }}>
+                  {importFileName ? `Selected: ${importFileName}` : "Click to Select Backup File (.json)"}
+                </span>
+                <span style={{ fontSize: "0.74rem", color: "#64748b" }}>
+                  Supports Vishwaas business JSON exports
+                </span>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportFileSelect}
+                  style={{ display: "none" }}
+                />
+              </label>
+            </div>
+
+            {importPreviewList.length > 0 && (
+              <div
+                style={{
+                  marginBottom: "1rem",
+                  padding: "0.85rem",
+                  borderRadius: "8px",
+                  background: "#f8fafc",
+                  border: "1px solid #cbd5e1",
+                }}
+              >
+                <div style={{ fontSize: "0.82rem", fontWeight: 800, color: "#044324", marginBottom: "0.45rem" }}>
+                  Detected {importPreviewList.length} Business Record(s)
+                </div>
+                <div style={{ maxHeight: "145px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                  {importPreviewList.slice(0, 20).map((b, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "0.35rem 0.55rem",
+                        background: "#ffffff",
+                        borderRadius: "5px",
+                        border: "1px solid #e2e8f0",
+                        fontSize: "0.78rem",
+                      }}
+                    >
+                      <span style={{ fontWeight: 700, color: "#0f172a" }}>{b?.name || `Record #${idx + 1}`}</span>
+                      <span style={{ color: "#64748b", fontSize: "0.72rem" }}>
+                        {b?.location?.city || "Karnataka"} • {b?.categoryName || b?.category?.name || "Directory"}
+                      </span>
+                    </div>
+                  ))}
+                  {importPreviewList.length > 20 && (
+                    <div style={{ fontSize: "0.73rem", color: "#64748b", textAlign: "center", paddingTop: "0.2rem" }}>
+                      ...and {importPreviewList.length - 20} more business(es)
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div style={{ marginBottom: "1.2rem" }}>
+              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#334155", marginBottom: "0.4rem" }}>
+                Duplicate Handling Mode
+              </label>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setImportMode("skip")}
+                  style={{
+                    padding: "0.65rem 0.75rem",
+                    borderRadius: "6px",
+                    border: importMode === "skip" ? "1.5px solid #044324" : "1px solid #cbd5e1",
+                    background: importMode === "skip" ? "#ecfdf5" : "#ffffff",
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ fontSize: "0.8rem", fontWeight: 800, color: "#0f172a" }}>Skip Existing</div>
+                  <div style={{ fontSize: "0.71rem", color: "#64748b", marginTop: "0.15rem" }}>
+                    Only add missing listings; leave existing ones untouched.
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImportMode("upsert")}
+                  style={{
+                    padding: "0.65rem 0.75rem",
+                    borderRadius: "6px",
+                    border: importMode === "upsert" ? "1.5px solid #044324" : "1px solid #cbd5e1",
+                    background: importMode === "upsert" ? "#ecfdf5" : "#ffffff",
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ fontSize: "0.8rem", fontWeight: 800, color: "#0f172a" }}>Overwrite / Update</div>
+                  <div style={{ fontSize: "0.71rem", color: "#64748b", marginTop: "0.15rem" }}>
+                    Update existing listings matching slug and add new ones.
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.65rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                style={{
+                  padding: "0.52rem 1rem",
+                  background: "#f1f5f9",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "6px",
+                  fontWeight: 600,
+                  fontSize: "0.82rem",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={importingBiz || importPreviewList.length === 0}
+                onClick={handleImportBusinessesSubmit}
+                style={{
+                  padding: "0.52rem 1.2rem",
+                  background: importPreviewList.length === 0 ? "#94a3b8" : "#044324",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "6px",
+                  fontWeight: 700,
+                  fontSize: "0.82rem",
+                  cursor: importingBiz || importPreviewList.length === 0 ? "not-allowed" : "pointer",
+                }}
+              >
+                {importingBiz ? "Importing..." : `Import ${importPreviewList.length || ""} Businesses`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          MODAL: CLEAR DIRECTORY DATA (MULTI-STAGE WARNING)
+         ═══════════════════════════════════════════════════════ */}
+      {showClearDataModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.72)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "8px",
+              width: "100%",
+              maxWidth: "540px",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              padding: "1.45rem 1.6rem",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
+              border: "2px solid #fecaca",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "0.85rem",
+                paddingBottom: "0.7rem",
+                borderBottom: "1px solid #fee2e2",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "0.55rem" }}>
+                <AlertTriangle size={20} color="#dc2626" />
+                <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "#991b1b" }}>
+                  {clearWarningStage === 0
+                    ? "Select Data to Clear"
+                    : clearWarningStage === 1
+                      ? "Warning 1 of 2 — Sensitive Deletion"
+                      : "Warning 2 of 2 — Final Confirmation"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowClearDataModal(false)}
+                style={{
+                  background: "#fef2f2",
+                  border: "none",
+                  borderRadius: "6px",
+                  padding: "0.35rem",
+                  cursor: "pointer",
+                  color: "#dc2626",
+                  display: "inline-flex",
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {clearWarningStage === 0 && (
+              <>
+                <p style={{ fontSize: "0.82rem", color: "#475569", margin: "0 0 0.9rem", lineHeight: 1.55 }}>
+                  Choose which directory data sections should be permanently wiped. You will be asked to confirm through multiple safety warnings before any deletion runs.
+                </p>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginBottom: "1rem" }}>
+                  {[
+                    {
+                      key: "businesses",
+                      label: "Businesses",
+                      desc: "Deletes all business listings, merchant credentials, enquiries/leads, visit logs, and reviews.",
+                    },
+                    {
+                      key: "categories",
+                      label: "Categories",
+                      desc: "Deletes all directory categories and subcategories.",
+                    },
+                    {
+                      key: "cities",
+                      label: "Cities",
+                      desc: "Deletes all configured district / taluk cities.",
+                    },
+                    {
+                      key: "banners",
+                      label: "Hero Banners",
+                      desc: "Deletes all homepage promo slide banners.",
+                    },
+                    {
+                      key: "activityLogs",
+                      label: "Activity Logs",
+                      desc: "Clears all previous audit logs and writes a single entry showing that logs were cleared.",
+                    },
+                  ].map((item) => {
+                    const checked = clearTargets.includes(item.key);
+                    return (
+                      <label
+                        key={item.key}
+                        style={{
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: "0.65rem",
+                          padding: "0.7rem 0.85rem",
+                          borderRadius: "8px",
+                          border: checked ? "1.5px solid #dc2626" : "1px solid #e2e8f0",
+                          background: checked ? "#fef2f2" : "#ffffff",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleClearTarget(item.key)}
+                          style={{ marginTop: "0.18rem", accentColor: "#dc2626", width: "16px", height: "16px" }}
+                        />
+                        <div>
+                          <div style={{ fontSize: "0.86rem", fontWeight: 800, color: checked ? "#991b1b" : "#0f172a" }}>
+                            {item.label}
+                          </div>
+                          <div style={{ fontSize: "0.74rem", color: "#64748b", marginTop: "0.12rem", lineHeight: 1.4 }}>
+                            {item.desc}
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.6rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setClearTargets((prev) =>
+                        prev.length === 5 ? [] : ["businesses", "categories", "cities", "banners", "activityLogs"]
+                      )
+                    }
+                    style={{
+                      padding: "0.45rem 0.75rem",
+                      background: "#f8fafc",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontSize: "0.76rem",
+                      fontWeight: 700,
+                      color: "#334155",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {clearTargets.length === 5 ? "Unselect All" : "Select All"}
+                  </button>
+                  <div style={{ display: "flex", gap: "0.6rem" }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowClearDataModal(false)}
+                      style={{
+                        padding: "0.52rem 1rem",
+                        background: "#f1f5f9",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "6px",
+                        fontWeight: 600,
+                        fontSize: "0.82rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={clearTargets.length === 0}
+                      onClick={() => setClearWarningStage(1)}
+                      style={{
+                        padding: "0.52rem 1.15rem",
+                        background: clearTargets.length === 0 ? "#cbd5e1" : "#dc2626",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "6px",
+                        fontWeight: 700,
+                        fontSize: "0.82rem",
+                        cursor: clearTargets.length === 0 ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      Continue to Warning ({clearTargets.length})
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {clearWarningStage === 1 && (
+              <>
+                <div
+                  style={{
+                    padding: "0.95rem 1rem",
+                    borderRadius: "8px",
+                    background: "#fef2f2",
+                    border: "1px solid #fecaca",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  <div style={{ fontSize: "0.9rem", fontWeight: 800, color: "#991b1b", marginBottom: "0.4rem" }}>
+                    First Warning: Irreversible Data Removal
+                  </div>
+                  <p style={{ fontSize: "0.8rem", color: "#7f1d1d", margin: "0 0 0.65rem", lineHeight: 1.55 }}>
+                    You are about to permanently delete the following data section(s):
+                  </p>
+                  <ul style={{ margin: "0 0 0.6rem", paddingLeft: "1.2rem", color: "#991b1b", fontSize: "0.82rem", fontWeight: 700, lineHeight: 1.7 }}>
+                    {clearTargets.includes("businesses") && <li>Businesses (listings, leads, visit logs, reviews &amp; merchant accounts)</li>}
+                    {clearTargets.includes("categories") && <li>Categories &amp; Subcategories</li>}
+                    {clearTargets.includes("cities") && <li>Cities</li>}
+                    {clearTargets.includes("banners") && <li>Hero Banners</li>}
+                    {clearTargets.includes("activityLogs") && <li>Activity Logs (all previous entries wiped; only a cleared record remains)</li>}
+                  </ul>
+                  {clearTargets.includes("businesses") && (
+                    <button
+                      type="button"
+                      disabled={downloadingBackup}
+                      onClick={handleDownloadBusinessBackup}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        padding: "0.42rem 0.8rem",
+                        background: "#ffffff",
+                        color: "#044324",
+                        border: "1px solid #044324",
+                        borderRadius: "6px",
+                        fontWeight: 700,
+                        fontSize: "0.76rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Download size={13} />
+                      {downloadingBackup ? "Downloading..." : "Download Business Backup First (.json)"}
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.6rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
+                  <button
+                    type="button"
+                    onClick={() => setClearWarningStage(0)}
+                    style={{
+                      padding: "0.52rem 1rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontWeight: 600,
+                      fontSize: "0.82rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClearWarningStage(2)}
+                    style={{
+                      padding: "0.52rem 1.15rem",
+                      background: "#b91c1c",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontWeight: 700,
+                      fontSize: "0.82rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    I Understand, Proceed to Final Warning
+                  </button>
+                </div>
+              </>
+            )}
+
+            {clearWarningStage === 2 && (
+              <>
+                <div
+                  style={{
+                    padding: "0.95rem 1rem",
+                    borderRadius: "8px",
+                    background: "#7f1d1d",
+                    color: "#ffffff",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  <div style={{ fontSize: "0.92rem", fontWeight: 800, marginBottom: "0.35rem" }}>
+                    SECOND &amp; FINAL WARNING — CONFIRM DELETION
+                  </div>
+                  <p style={{ fontSize: "0.8rem", color: "#fecaca", margin: 0, lineHeight: 1.55 }}>
+                    Once executed, the selected data cannot be recovered without a backup file. Please type{" "}
+                    <strong style={{ color: "#ffffff", textDecoration: "underline" }}>CLEAR</strong> below to confirm permanent deletion of{" "}
+                    <strong>{clearTargets.length}</strong> section(s).
+                  </p>
+                </div>
+
+                <div style={{ marginBottom: "1.1rem" }}>
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, color: "#991b1b", marginBottom: "0.35rem" }}>
+                    Type CLEAR to confirm *
+                  </label>
+                  <input
+                    type="text"
+                    value={clearConfirmText}
+                    onChange={(e) => setClearConfirmText(e.target.value)}
+                    placeholder="Type CLEAR in uppercase"
+                    style={{
+                      width: "100%",
+                      padding: "0.6rem 0.75rem",
+                      border: "1.5px solid #dc2626",
+                      borderRadius: "6px",
+                      fontSize: "0.9rem",
+                      fontWeight: 700,
+                      letterSpacing: "0.04em",
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.6rem", paddingTop: "0.75rem", borderTop: "1px solid #e2e8f0" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClearConfirmText("");
+                      setClearWarningStage(1);
+                    }}
+                    style={{
+                      padding: "0.52rem 1rem",
+                      background: "#f1f5f9",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "6px",
+                      fontWeight: 600,
+                      fontSize: "0.82rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={clearingData || clearConfirmText.trim().toUpperCase() !== "CLEAR"}
+                    onClick={handleExecuteClearData}
+                    style={{
+                      padding: "0.52rem 1.25rem",
+                      background: clearConfirmText.trim().toUpperCase() === "CLEAR" ? "#991b1b" : "#cbd5e1",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontWeight: 800,
+                      fontSize: "0.82rem",
+                      cursor: clearingData || clearConfirmText.trim().toUpperCase() !== "CLEAR" ? "not-allowed" : "pointer",
+                    }}
+                  >
+                    {clearingData ? "Clearing Data..." : "Permanently Clear Selected Data"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Custom Warning / Confirmation / Notice Modal */}
       <NoticeDialog dialog={noticeDialog} onClose={() => setNoticeDialog(null)} />
+
+      {/* ═══════════════════════════════════════════════════════
+          MODAL: ADD / EDIT LOCAL BRAND
+         ═══════════════════════════════════════════════════════ */}
+      {showLocalBrandModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.65)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "10px",
+              width: "100%",
+              maxWidth: "500px",
+              padding: "1.5rem",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.25)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", paddingBottom: "0.7rem", borderBottom: "1px solid #e2e8f0" }}>
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#0f172a", margin: 0 }}>
+                {editingLocalBrand ? "Edit Local Brand" : "Add Local Brand"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowLocalBrandModal(false)}
+                style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748b" }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLocalBrand} style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+                  <label style={{ fontSize: "0.76rem", fontWeight: 700, color: "#334155" }}>
+                    Brand Logo *
+                  </label>
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.38rem 0.8rem",
+                      background: "#f1f6f2",
+                      color: "#044324",
+                      border: "1px solid #c3d7cb",
+                      borderRadius: "6px",
+                      fontSize: "0.76rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Upload size={13} />
+                    {uploadingBrandLogo ? "Uploading..." : brandLogo ? "Change Logo" : "Upload Logo"}
+                    <input type="file" accept="image/*" style={{ display: "none" }} onChange={handleBrandLogoUpload} />
+                  </label>
+                </div>
+                {brandLogo && (
+                  <div style={{ height: "72px", background: "#f8faf8", border: "1px solid #e2e8f0", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", padding: "0.4rem" }}>
+                    <img src={brandLogo} alt="Brand logo preview" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                  Brand Name / Text *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Manipal Super Specialty Hospital"
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  style={{ width: "100%", padding: "0.52rem 0.72rem", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "0.85rem" }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.35rem" }}>
+                  Target Cities (Select one or more)
+                </label>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", padding: "0.6rem", background: "#f8faf8", border: "1px solid #e2e8f0", borderRadius: "6px", maxHeight: "120px", overflowY: "auto" }}>
+                  {cities.map((cityObj) => {
+                    const isChecked = brandCities.includes(cityObj.name);
+                    return (
+                      <label
+                        key={cityObj.name}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.28rem 0.6rem",
+                          borderRadius: "999px",
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          background: isChecked ? "#044324" : "#ffffff",
+                          color: isChecked ? "#ffffff" : "#334155",
+                          border: isChecked ? "1px solid #044324" : "1px solid #cbd5e1",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {
+                            setBrandCities((prev) =>
+                              prev.includes(cityObj.name)
+                                ? prev.filter((c) => c !== cityObj.name)
+                                : [...prev, cityObj.name]
+                            );
+                          }}
+                          style={{ display: "none" }}
+                        />
+                        {cityObj.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.76rem", fontWeight: 700, color: "#334155", marginBottom: "0.25rem" }}>
+                  Company Website URL or Live Business Page (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://company-website.com or /business/slug"
+                  value={brandLinkUrl}
+                  onChange={(e) => setBrandLinkUrl(e.target.value)}
+                  style={{ width: "100%", padding: "0.52rem 0.72rem", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "0.82rem", marginBottom: "0.45rem" }}
+                />
+
+                {(() => {
+                  const q = brandBizSearch.trim().toLowerCase();
+                  const matches = q
+                    ? allBusinesses.filter(
+                        (b) =>
+                          String(b.name || "").toLowerCase().includes(q) ||
+                          String(b.categoryName || "").toLowerCase().includes(q)
+                      )
+                    : [];
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                      <div style={{ position: "relative" }}>
+                        <Search
+                          size={14}
+                          color="#64748b"
+                          style={{ position: "absolute", left: "0.68rem", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}
+                        />
+                        <input
+                          type="text"
+                          placeholder="Or search live business in directory..."
+                          value={brandBizSearch}
+                          onChange={(e) => setBrandBizSearch(e.target.value)}
+                          style={{ width: "100%", padding: "0.48rem 0.72rem 0.48rem 2rem", border: "1px solid #cbd5e1", borderRadius: "6px", fontSize: "0.8rem" }}
+                        />
+                      </div>
+                      {q.length > 0 && matches.length > 0 && (
+                        <div style={{ maxHeight: "130px", overflowY: "auto", border: "1px solid #e2e8f0", borderRadius: "6px", background: "#f8faf8" }}>
+                          {matches.slice(0, 15).map((biz) => (
+                            <button
+                              key={biz._id || biz.slug}
+                              type="button"
+                              onClick={() => {
+                                setBrandLinkUrl(`/business/${biz.slug}`);
+                                if (!brandName.trim()) setBrandName(biz.name);
+                                if (!brandLogo.trim() && biz.media?.logo) setBrandLogo(biz.media.logo);
+                                setBrandBizSearch("");
+                              }}
+                              style={{
+                                width: "100%",
+                                textAlign: "left",
+                                padding: "0.45rem 0.65rem",
+                                background: "#ffffff",
+                                border: "none",
+                                borderBottom: "1px solid #f1f5f9",
+                                cursor: "pointer",
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                              }}
+                            >
+                              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#0f172a" }}>{biz.name}</span>
+                              <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#047857" }}>Select</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.65rem", paddingTop: "0.65rem", borderTop: "1px solid #e2e8f0" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowLocalBrandModal(false)}
+                  style={{ padding: "0.52rem 1rem", background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "6px", fontWeight: 600, fontSize: "0.82rem", cursor: "pointer" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBrand || uploadingBrandLogo}
+                  style={{ padding: "0.52rem 1.2rem", background: "#044324", color: "#ffffff", border: "none", borderRadius: "6px", fontWeight: 700, fontSize: "0.82rem", cursor: savingBrand ? "not-allowed" : "pointer", opacity: savingBrand ? 0.7 : 1 }}
+                >
+                  {savingBrand ? "Saving..." : editingLocalBrand ? "Save Changes" : "Add Brand"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
