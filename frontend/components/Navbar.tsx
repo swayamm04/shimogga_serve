@@ -190,7 +190,7 @@ export default function Navbar() {
 
           {/* Action CTAs */}
           <div className="navbar-actions">
-            {/* Quick City Dropdown Pill (Desktop/Tablet - Mobile uses Drawer City Grid) */}
+            {/* Quick City Dropdown Pill (Visible on Desktop, Tablet & Mobile) */}
             <div className="header-city-pill">
               <CustomSelect
                 variant="pill"
@@ -199,12 +199,13 @@ export default function Navbar() {
                 onChange={setSelectedCity}
                 options={cities.map((c) => ({ value: c.name, label: c.name }))}
                 title="Change City"
-                menuMinWidth="210px"
+                menuAlign="right"
+                menuMinWidth="185px"
               />
             </div>
 
             {user ? (
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <div className="desktop-only" style={{ alignItems: "center", gap: "0.5rem" }}>
                 {user.role === "admin" ? (
                   <Link
                     href="/admin"
@@ -258,12 +259,12 @@ export default function Navbar() {
                 >
                   Sign In
                 </Link>
-                {/* Public Add Business Button in Vibrant Vishwaas Lime */}
+                {/* Public Add Business Button in Vibrant Vishwaas Lime (Desktop Only - Mobile shows City Selector) */}
                 <a
                   href={whatsAppListingHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-primary"
+                  className="btn-primary desktop-only"
                   style={{
                     padding: "0.5rem 0.95rem",
                     fontSize: "0.85rem",
@@ -274,8 +275,7 @@ export default function Navbar() {
                   title="Connect via WhatsApp to list your business"
                 >
                   <WhatsAppIcon size={15} />
-                  <span className="desktop-only">+ Add Business</span>
-                  <span className="mobile-only">List</span>
+                  <span>+ Add Business</span>
                 </a>
               </div>
             )}
@@ -293,92 +293,73 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* ── Mobile Navigation Drawer ── */}
+      {/* ── Mobile Vertical Half-Screen Navigation Drawer ── */}
       {mobileMenuOpen && (
         <div
           style={{
             position: "fixed",
-            top: "4.25rem",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: "rgba(4, 67, 36, 0.4)",
-            backdropFilter: "blur(6px)",
-            zIndex: 99,
+            inset: 0,
+            background: "rgba(4, 67, 36, 0.42)",
+            backdropFilter: "blur(4px)",
+            zIndex: 1000,
             display: "flex",
-            flexDirection: "column",
+            justifyContent: "flex-end",
           }}
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
             style={{
+              width: "clamp(215px, 55vw, 290px)",
+              height: "100%",
               background: "#ffffff",
-              borderBottom: "2px solid var(--primary-accent)",
-              padding: "1.25rem 1.5rem 1.75rem",
-              boxShadow: "var(--shadow-lg)",
+              borderLeft: "2px solid var(--primary-accent)",
+              padding: "1.1rem 1rem 1.4rem",
+              boxShadow: "-12px 0 32px rgba(4, 67, 36, 0.18)",
               display: "flex",
               flexDirection: "column",
-              gap: "1rem",
-              maxHeight: "85vh",
+              gap: "0.95rem",
               overflowY: "auto",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Drawer Header Brand & Active City */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: "0.75rem", borderBottom: "1px solid var(--border)" }}>
+            {/* Drawer Header Brand & Close Button */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingBottom: "0.75rem",
+                borderBottom: "1px solid var(--border)",
+              }}
+            >
               <img
                 src="/logo.png"
                 alt="Vishwaas"
-                style={{ height: "44px", width: "auto", objectFit: "contain" }}
+                style={{ height: "34px", width: "auto", objectFit: "contain" }}
               />
-              <span
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
                 style={{
-                  fontSize: "0.78rem",
-                  fontWeight: 800,
-                  color: "var(--primary)",
-                  background: "var(--primary-accent-light)",
-                  padding: "0.2rem 0.6rem",
-                  borderRadius: "var(--radius-full)",
+                  background: "#f1f6f2",
+                  border: "1px solid var(--border)",
+                  borderRadius: "8px",
+                  width: "32px",
+                  height: "32px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  color: "#044324",
                 }}
               >
-                {selectedCity}
-              </span>
+                <X size={18} />
+              </button>
             </div>
 
-            {/* City Selector */}
-            <div>
-              <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 700, display: "block", marginBottom: "0.4rem" }}>
-                Select Karnataka City:
-              </span>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.45rem" }}>
-                {cities.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCity(c.name);
-                      setMobileMenuOpen(false);
-                    }}
-                    style={{
-                      padding: "0.5rem 0.65rem",
-                      borderRadius: "var(--radius-sm)",
-                      border: selectedCity === c.name ? "1.5px solid var(--primary)" : "1px solid var(--border)",
-                      background: selectedCity === c.name ? "var(--primary-accent-light)" : "var(--surface)",
-                      color: selectedCity === c.name ? "var(--primary)" : "var(--text-secondary)",
-                      fontSize: "0.82rem",
-                      fontWeight: selectedCity === c.name ? 800 : 600,
-                      cursor: "pointer",
-                      textAlign: "center",
-                    }}
-                  >
-                    {c.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Navigation links */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", paddingTop: "0.5rem", borderTop: "1px solid var(--border)" }}>
+            {/* Navigation Links */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
@@ -386,15 +367,16 @@ export default function Navbar() {
                   textDecoration: "none",
                   color: "var(--text)",
                   fontWeight: 700,
-                  padding: "0.6rem 0.75rem",
+                  fontSize: "0.9rem",
+                  padding: "0.65rem 0.7rem",
                   borderRadius: "var(--radius-sm)",
                   background: pathname === "/" ? "var(--primary-accent-light)" : "transparent",
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.5rem",
+                  gap: "0.55rem",
                 }}
               >
-                <Home size={18} color="#044324" /> Home Directory
+                <Home size={17} color="#044324" /> Home Directory
               </Link>
 
               <button
@@ -407,7 +389,7 @@ export default function Navbar() {
                   textDecoration: "none",
                   color: "var(--text)",
                   fontWeight: 700,
-                  padding: "0.6rem 0.75rem",
+                  padding: "0.65rem 0.7rem",
                   background: "transparent",
                   border: "none",
                   textAlign: "left",
@@ -415,14 +397,15 @@ export default function Navbar() {
                   alignItems: "center",
                   justifyContent: "space-between",
                   cursor: "pointer",
-                  fontSize: "0.95rem",
+                  fontSize: "0.9rem",
                   width: "100%",
+                  borderRadius: "var(--radius-sm)",
                 }}
               >
-                <span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <LayoutGrid size={18} color="#044324" /> Browse Categories
+                <span style={{ display: "flex", alignItems: "center", gap: "0.55rem" }}>
+                  <LayoutGrid size={17} color="#044324" /> Categories
                 </span>
-                <ChevronDown size={16} color="#65a30d" />
+                <ChevronDown size={15} color="#65a30d" />
               </button>
 
               {user?.role === "admin" && (
@@ -433,15 +416,16 @@ export default function Navbar() {
                     textDecoration: "none",
                     color: "var(--primary)",
                     fontWeight: 700,
-                    padding: "0.6rem 0.75rem",
+                    fontSize: "0.9rem",
+                    padding: "0.65rem 0.7rem",
                     borderRadius: "var(--radius-sm)",
                     background: "var(--primary-accent-light)",
                     display: "flex",
                     alignItems: "center",
-                    gap: "0.5rem",
+                    gap: "0.55rem",
                   }}
                 >
-                  <ShieldCheck size={18} /> Admin Portal
+                  <ShieldCheck size={17} /> Admin Portal
                 </Link>
               )}
 
@@ -453,39 +437,55 @@ export default function Navbar() {
                     textDecoration: "none",
                     color: "#047857",
                     fontWeight: 700,
-                    padding: "0.6rem 0.75rem",
+                    fontSize: "0.9rem",
+                    padding: "0.65rem 0.7rem",
                     borderRadius: "var(--radius-sm)",
                     background: "#ecfdf5",
                     display: "flex",
                     alignItems: "center",
-                    gap: "0.5rem",
+                    gap: "0.55rem",
                   }}
                 >
-                  <LayoutDashboard size={18} /> Merchant Dashboard
+                  <LayoutDashboard size={17} /> Merchant Dashboard
                 </Link>
               )}
             </div>
 
-            {/* CTAs */}
-            <div style={{ paddingTop: "0.75rem", borderTop: "1px solid var(--border)", display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+            {/* Menu Action CTAs */}
+            <div
+              style={{
+                paddingTop: "0.75rem",
+                borderTop: "1px solid var(--border)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.55rem",
+              }}
+            >
               <a
                 href={whatsAppListingHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMobileMenuOpen(false)}
                 className="btn-whatsapp"
-                style={{ width: "100%", textAlign: "center", display: "flex", justifyContent: "center" }}
+                style={{
+                  width: "100%",
+                  textAlign: "center",
+                  display: "flex",
+                  justifyContent: "center",
+                  fontSize: "0.82rem",
+                  padding: "0.62rem 0.75rem",
+                }}
               >
-                <WhatsAppIcon size={16} /> List Business via WhatsApp
+                <WhatsAppIcon size={15} /> List Business
               </a>
 
               {user ? (
-                <div style={{ display: "flex", gap: "0.5rem" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
                   <Link
                     href="/profile"
                     onClick={() => setMobileMenuOpen(false)}
                     className="btn-secondary"
-                    style={{ flex: 1, textAlign: "center" }}
+                    style={{ textAlign: "center", fontSize: "0.84rem", padding: "0.55rem 0.75rem" }}
                   >
                     My Profile
                   </Link>
@@ -495,7 +495,7 @@ export default function Navbar() {
                       setMobileMenuOpen(false);
                     }}
                     className="btn-secondary"
-                    style={{ padding: "0.5rem 0.85rem" }}
+                    style={{ textAlign: "center", fontSize: "0.84rem", padding: "0.55rem 0.75rem" }}
                   >
                     Sign Out
                   </button>
@@ -505,7 +505,7 @@ export default function Navbar() {
                   href="/auth/login"
                   onClick={() => setMobileMenuOpen(false)}
                   className="btn-secondary"
-                  style={{ textAlign: "center" }}
+                  style={{ textAlign: "center", fontSize: "0.84rem", padding: "0.55rem 0.75rem" }}
                 >
                   Merchant Sign In
                 </Link>

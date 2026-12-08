@@ -10,6 +10,8 @@ import CustomSelect from "@/components/CustomSelect";
 import NoticeDialog, { NoticeDialogState, NoticeTone } from "@/components/NoticeDialog";
 import GlobalClock from "@/components/GlobalClock";
 import PasswordInput from "@/components/PasswordInput";
+import AdminReportsSection from "@/components/AdminReportsSection";
+import AdminAnalyticsSection from "@/components/AdminAnalyticsSection";
 import BusinessProfileFields, {
   BusinessProfileData,
   createEmptyBusinessProfileData,
@@ -84,6 +86,9 @@ import {
   Download,
   ChevronDown,
   Table2,
+  Menu,
+  BarChart3,
+  ClipboardList,
 } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -94,6 +99,8 @@ type NavTab =
   | "categories"
   | "banners"
   | "local-brands"
+  | "reports"
+  | "analytics"
   | "activity-logs"
   | "settings";
 
@@ -497,11 +504,25 @@ export default function AdminPage() {
   useEffect(() => {
     setMounted(true);
     if (typeof window !== "undefined") {
+      const syncViewport = () => setIsMobileViewport(window.innerWidth <= 900);
+      syncViewport();
+      window.addEventListener("resize", syncViewport);
+      const validTabs: NavTab[] = ["dashboard", "businesses", "categories", "banners", "local-brands", "reports", "analytics", "activity-logs", "settings"];
       const tabParam = new URLSearchParams(window.location.search).get("tab");
-      const validTabs: NavTab[] = ["dashboard", "businesses", "categories", "banners", "activity-logs", "settings"];
-      if (tabParam && validTabs.includes(tabParam as NavTab)) {
-        setActiveTab(tabParam as NavTab);
+      const savedTab = typeof window !== "undefined" ? sessionStorage.getItem("vishwaas_admin_tab") : null;
+      const initialTab =
+        tabParam && validTabs.includes(tabParam as NavTab)
+          ? (tabParam as NavTab)
+          : savedTab && validTabs.includes(savedTab as NavTab)
+            ? (savedTab as NavTab)
+            : null;
+      if (initialTab) {
+        setActiveTab(initialTab);
+        if (!tabParam && initialTab !== "dashboard") {
+          window.history.replaceState(null, "", `/admin?tab=${initialTab}`);
+        }
       }
+      return () => window.removeEventListener("resize", syncViewport);
     }
   }, []);
 
@@ -554,7 +575,20 @@ export default function AdminPage() {
 
   // Active navigation tab & sidebar toggle
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const selectAdminTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem("vishwaas_admin_tab", tab);
+      } catch {}
+      const nextUrl = tab === "dashboard" ? "/admin" : `/admin?tab=${tab}`;
+      window.history.replaceState(null, "", nextUrl);
+    }
+  };
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [reportBusinessesList, setReportBusinessesList] = useState<any[]>([]);
   const [apiOfflineMsg, setApiOfflineMsg] = useState("");
   const [activityRoleFilter, setActivityRoleFilter] = useState<"all" | "admin" | "business">("all");
   const [exportMenuOpen, setExportMenuOpen] = useState<"businesses" | "activity-logs" | null>(null);
@@ -1241,6 +1275,17 @@ export default function AdminPage() {
     );
   };
 
+  const loadReportBusinesses = async () => {
+    try {
+      const res = await adminAPI.getBusinesses({ limit: 5000 });
+      if (res.success && Array.isArray(res.data)) {
+        setReportBusinessesList(res.data);
+      }
+    } catch (err) {
+      handleBackgroundLoadError(err);
+    }
+  };
+
   const handleExecuteClearData = async () => {
     if (clearTargets.length === 0 || clearConfirmText.trim().toUpperCase() !== "CLEAR") return;
     setClearingData(true);
@@ -1253,6 +1298,7 @@ export default function AdminPage() {
       await Promise.all([
         loadAdminDashboard(),
         loadAllBusinesses(),
+        loadReportBusinesses(),
         loadCategories(),
         refreshCities(),
         loadBanners(),
@@ -1275,6 +1321,7 @@ export default function AdminPage() {
     if (user?.role === "admin") {
       loadAdminDashboard();
       loadAllBusinesses();
+      loadReportBusinesses();
       loadActivityLogs();
       loadCategories();
       loadBanners();
@@ -1282,6 +1329,12 @@ export default function AdminPage() {
       loadLocalBrands();
     }
   }, [user]);
+
+  useEffect(() => {
+    if ((activeTab === "reports" || activeTab === "analytics") && user?.role === "admin") {
+      loadReportBusinesses();
+    }
+  }, [activeTab, user]);
 
   // Reload businesses on filter change
   useEffect(() => {
@@ -2035,66 +2088,98 @@ export default function AdminPage() {
           <span>Scaling to &le;1MB &amp; uploading image...</span>
         </div>
       )}
+      {/* Mobile Drawer Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          className="admin-sidebar-backdrop"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
+
       {/* ═══════════════════════════════════════════════════════
-          LEFT SIDEBAR (Fixed on Desktop, Fluid on Mobile)
+          LEFT SIDEBAR (Fixed on Desktop, Slide-Over on Mobile)
          ═══════════════════════════════════════════════════════ */}
-      <aside className={`admin-sidebar${sidebarOpen ? "" : " collapsed"}`}>
+      <aside className={`admin-sidebar${sidebarOpen ? "" : " collapsed"}${mobileSidebarOpen ? " mobile-open" : ""}`}>
         {/* Brand Logo Header */}
         <div
           style={{
-            padding: "1.4rem 1.4rem 1.6rem",
+            padding: "1.4rem 1.15rem 1.6rem 1.4rem",
             display: "flex",
             alignItems: "center",
-            gap: "0.75rem",
+            justifyContent: "space-between",
+            gap: "0.65rem",
             borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
           }}
         >
-          {/* Original Project Logo & Name */}
-          <div
-            style={{
-              background: "#ffffff",
-              padding: "0.35rem 0.6rem",
-              borderRadius: "8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-              boxShadow: "0 2px 8px rgba(0, 0, 0, 0.18)",
-            }}
-          >
-            <img
-              src="/logo.png"
-              alt="Vishwaas"
-              style={{ height: "28px", width: "auto", objectFit: "contain", display: "block" }}
-            />
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}>
+            {/* Original Project Logo & Name */}
+            <div
+              style={{
+                background: "#ffffff",
+                padding: "0.35rem 0.6rem",
+                borderRadius: "8px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.18)",
+              }}
+            >
+              <img
+                src="/logo.png"
+                alt="Vishwaas"
+                style={{ height: "28px", width: "auto", objectFit: "contain", display: "block" }}
+              />
+            </div>
+
+            <div style={{ lineHeight: 1.15 }}>
+              <div
+                style={{
+                  fontSize: "1.05rem",
+                  fontWeight: 800,
+                  color: "#ffffff",
+                  letterSpacing: "-0.01em",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Vishwaas
+              </div>
+              <div
+                style={{
+                  fontSize: "0.62rem",
+                  letterSpacing: "0.06em",
+                  color: "#86a895",
+                  textTransform: "uppercase",
+                  fontWeight: 600,
+                  marginTop: "0.15rem",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Directory Admin
+              </div>
+            </div>
           </div>
 
-          <div style={{ lineHeight: 1.15 }}>
-            <div
-              style={{
-                fontSize: "1.05rem",
-                fontWeight: 800,
-                color: "#ffffff",
-                letterSpacing: "-0.01em",
-                whiteSpace: "nowrap",
-              }}
-            >
-              Vishwaas
-            </div>
-            <div
-              style={{
-                fontSize: "0.62rem",
-                letterSpacing: "0.06em",
-                color: "#86a895",
-                textTransform: "uppercase",
-                fontWeight: 600,
-                marginTop: "0.15rem",
-                whiteSpace: "nowrap",
-              }}
-            >
-              Directory Admin
-            </div>
-          </div>
+          <button
+            type="button"
+            className="admin-sidebar-close-btn"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Close sidebar menu"
+            style={{
+              background: "rgba(255, 255, 255, 0.08)",
+              border: "1px solid rgba(255, 255, 255, 0.16)",
+              borderRadius: "6px",
+              width: "30px",
+              height: "30px",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#ecfccb",
+              cursor: "pointer",
+              flexShrink: 0,
+            }}
+          >
+            <X size={16} />
+          </button>
         </div>
 
         {/* Navigation Menu */}
@@ -2114,6 +2199,8 @@ export default function AdminPage() {
             { id: "categories" as NavTab, label: "CATEGORIES", Icon: Layers },
             { id: "banners" as NavTab, label: "HERO BANNERS", Icon: ImageIcon },
             { id: "local-brands" as NavTab, label: "LOCAL BRANDS", Icon: Store },
+            { id: "reports" as NavTab, label: "REPORTS", Icon: ClipboardList },
+            { id: "analytics" as NavTab, label: "ANALYTICS", Icon: BarChart3 },
             { id: "activity-logs" as NavTab, label: "ACTIVITY LOGS", Icon: FileText },
             { id: "settings" as NavTab, label: "SETTINGS", Icon: Settings },
           ].map(({ id, label, Icon }) => {
@@ -2121,7 +2208,10 @@ export default function AdminPage() {
             return (
               <button
                 key={id}
-                onClick={() => setActiveTab(id)}
+                onClick={() => {
+                  selectAdminTab(id);
+                  setMobileSidebarOpen(false);
+                }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -2253,6 +2343,7 @@ export default function AdminPage() {
       <div className={`admin-main-wrap${sidebarOpen ? "" : " sidebar-collapsed"}`}>
         {/* Top Header System Bar (Sticky) */}
         <header
+          className="admin-header-bar"
           style={{
             position: "sticky",
             top: 0,
@@ -2268,33 +2359,40 @@ export default function AdminPage() {
             boxShadow: "0 1px 2px rgba(4, 67, 36, 0.03)",
           }}
         >
-          {/* Synchronized Global Date & Running Time */}
-          <GlobalClock />
-
-          {/* Right Profile Info */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
-            <div style={{ textAlign: "right", lineHeight: 1.2 }}>
-              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a" }}>
-                {adminDisplayName}
-              </div>
-              <div
-                style={{
-                  fontSize: "0.68rem",
-                  fontWeight: 800,
-                  color: "#65a30d",
-                  letterSpacing: "0.06em",
-                  textTransform: "uppercase",
-                }}
-              >
-                SUPER ADMIN
-              </div>
-            </div>
-
-            {/* Project Emblem / Avatar */}
-            <div
+          <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", minWidth: 0 }}>
+            <button
+              type="button"
+              className="admin-mobile-menu-btn"
+              onClick={() => setMobileSidebarOpen((prev) => !prev)}
+              aria-label="Open navigation menu"
               style={{
+                display: isMobileViewport ? "inline-flex" : undefined,
+                background: "#044324",
+                border: "none",
+                borderRadius: "8px",
                 width: "38px",
                 height: "38px",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#ffffff",
+                cursor: "pointer",
+                flexShrink: 0,
+                boxShadow: "0 2px 6px rgba(4, 67, 36, 0.22)",
+              }}
+            >
+              <Menu size={20} />
+            </button>
+            {/* Synchronized Global Date & Running Time */}
+            <GlobalClock />
+          </div>
+
+          {/* Right Profile Emblem Only */}
+          <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
+            <div
+              title={adminDisplayName}
+              style={{
+                width: "36px",
+                height: "36px",
                 borderRadius: "50%",
                 background: "#f1f6f2",
                 border: "1.5px solid #c3d7cb",
@@ -2434,6 +2532,7 @@ export default function AdminPage() {
             ].map((card) => (
               <div
                 key={card.key}
+                className="admin-stat-card"
                 style={{
                   background: "#ffffff",
                   borderRadius: "4px",
@@ -2446,8 +2545,9 @@ export default function AdminPage() {
                   cursor: "default",
                 }}
               >
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div
+                    className="admin-stat-value"
                     style={{
                       fontSize: "1.85rem",
                       fontWeight: 800,
@@ -2458,6 +2558,7 @@ export default function AdminPage() {
                     {card.value}
                   </div>
                   <div
+                    className="admin-stat-label"
                     style={{
                       fontSize: "0.68rem",
                       fontWeight: 700,
@@ -2471,6 +2572,7 @@ export default function AdminPage() {
                   </div>
                 </div>
                 <div
+                  className="admin-stat-icon"
                   style={{
                     width: "36px",
                     height: "36px",
@@ -2480,6 +2582,7 @@ export default function AdminPage() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    flexShrink: 0,
                   }}
                 >
                   {card.icon}
@@ -2497,13 +2600,7 @@ export default function AdminPage() {
           {activeTab === "dashboard" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
               {/* Expiring Soon & Expired Lists Side by Side */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-                  gap: "1.25rem",
-                }}
-              >
+              <div className="admin-alerts-grid">
                 {[
                   {
                     key: "expiring-soon-list",
@@ -2641,7 +2738,7 @@ export default function AdminPage() {
                     </p>
                   </div>
                   <button
-                    onClick={() => setActiveTab("businesses")}
+                    onClick={() => selectAdminTab("businesses")}
                     style={{
                       fontSize: "0.78rem",
                       fontWeight: 700,
@@ -2657,6 +2754,7 @@ export default function AdminPage() {
 
                 <div style={{ overflowX: "auto" }}>
                   <table
+                    className="admin-data-table"
                     style={{
                       width: "100%",
                       borderCollapse: "collapse",
@@ -3178,6 +3276,7 @@ export default function AdminPage() {
               {/* Table */}
               <div style={{ overflowX: "auto" }}>
                 <table
+                  className="admin-data-table"
                   style={{
                     width: "100%",
                     borderCollapse: "collapse",
@@ -3383,13 +3482,7 @@ export default function AdminPage() {
                   </button>
                 </div>
 
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-                    gap: "0.95rem",
-                  }}
-                >
+                <div className="admin-categories-grid">
                   {categoriesList.map((cat) => (
                     <div
                       key={cat._id}
@@ -3406,9 +3499,9 @@ export default function AdminPage() {
                     >
                       {/* Image / Header Banner */}
                       <div
+                        className="admin-cat-banner"
                         style={{
                           position: "relative",
-                          height: "95px",
                           background: "#f1f8f3",
                           display: "flex",
                           alignItems: "center",
@@ -3478,31 +3571,31 @@ export default function AdminPage() {
                       </div>
 
                       {/* Content */}
-                      <div style={{ padding: "0.85rem", display: "flex", flexDirection: "column", flexGrow: 1 }}>
-                        <div style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                      <div className="admin-cat-body" style={{ display: "flex", flexDirection: "column", flexGrow: 1 }}>
+                        <div style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.86rem", display: "flex", alignItems: "center", gap: "0.38rem" }}>
                           <span style={{ color: "#044324" }}>{renderCategoryIcon(cat.icon, 14, "#044324", cat.slug)}</span>
                           <span>{cat.name}</span>
                         </div>
-                        <div style={{ fontSize: "0.74rem", color: "#047857", marginTop: "0.15rem", fontFamily: "monospace" }}>
+                        <div style={{ fontSize: "0.7rem", color: "#047857", marginTop: "0.12rem", fontFamily: "monospace" }}>
                           /{cat.slug}
                         </div>
                         {cat.description ? (
-                          <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.35rem", lineHeight: 1.4 }}>
+                          <div style={{ fontSize: "0.72rem", color: "#64748b", marginTop: "0.3rem", lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                             {cat.description}
                           </div>
                         ) : (
-                          <div style={{ fontSize: "0.74rem", color: "#94a3b8", fontStyle: "italic", marginTop: "0.35rem" }}>
+                          <div style={{ fontSize: "0.72rem", color: "#94a3b8", fontStyle: "italic", marginTop: "0.3rem" }}>
                             No description provided
                           </div>
                         )}
 
                         {/* Subcategories under this category (read-only; manage via Edit modal) */}
-                        <div style={{ marginTop: "0.75rem", paddingTop: "0.65rem", borderTop: "1px dashed #e2e8f0" }}>
-                          <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "0.4rem" }}>
+                        <div style={{ marginTop: "0.55rem", paddingTop: "0.5rem", borderTop: "1px dashed #e2e8f0" }}>
+                          <div style={{ fontSize: "0.66rem", fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "0.32rem" }}>
                             Subcategories ({Array.isArray(cat.subcategories) ? cat.subcategories.length : 0})
                           </div>
                           {Array.isArray(cat.subcategories) && cat.subcategories.length > 0 ? (
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem" }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.24rem" }}>
                               {cat.subcategories.map((sub: string, idx: number) => (
                                 <span
                                   key={`${sub}-${idx}`}
@@ -3513,8 +3606,8 @@ export default function AdminPage() {
                                     color: "#334155",
                                     border: "1px solid #e2ece5",
                                     borderRadius: "999px",
-                                    padding: "0.15rem 0.55rem",
-                                    fontSize: "0.7rem",
+                                    padding: "0.1rem 0.44rem",
+                                    fontSize: "0.64rem",
                                     fontWeight: 600,
                                   }}
                                 >
@@ -4357,6 +4450,7 @@ export default function AdminPage() {
                 return (
                   <div style={{ overflowX: "auto" }}>
                     <table
+                      className="admin-data-table"
                       style={{
                         width: "100%",
                         borderCollapse: "collapse",
@@ -4462,69 +4556,19 @@ export default function AdminPage() {
 
           {/* ── TAB 5: SETTINGS ── */}
           {activeTab === "settings" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-              {/* Header Banner */}
-              <div
-                style={{
-                  background: "linear-gradient(135deg, #022c17 0%, #044324 100%)",
-                  borderRadius: "8px",
-                  padding: "1.6rem 2rem",
-                  color: "#ffffff",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "1rem",
-                  border: "1px solid rgba(132, 204, 22, 0.18)",
-                }}
-              >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.35rem" }}>
-                    <Settings size={22} color="#84cc16" />
-                    <h2 style={{ fontSize: "1.35rem", fontWeight: 800, margin: 0, letterSpacing: "-0.01em" }}>
-                      Platform &amp; Directory Settings
-                    </h2>
-                  </div>
-                  <p style={{ fontSize: "0.85rem", color: "#94a3b8", margin: 0, maxWidth: "600px", lineHeight: 1.5 }}>
-                    Manage global platform contacts, business subscription packages, dynamic SEO sitemap links, and Super Admin security credentials.
-                  </p>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "0.4rem",
-                      padding: "0.4rem 0.85rem",
-                      background: "rgba(16, 185, 129, 0.15)",
-                      color: "#34d399",
-                      borderRadius: "20px",
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      border: "1px solid rgba(16, 185, 129, 0.3)",
-                    }}
-                  >
-                    <CheckCircle2 size={13} /> Production Ready
-                  </span>
-                </div>
-              </div>
-
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
               {/* Grid 2 Columns */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
-                  gap: "1.5rem",
-                }}
-              >
+              <div className="admin-settings-grid">
                 {/* 3. Dynamic Subscription Plans Configuration */}
                 <div
+                  className="admin-settings-card"
                   style={{
                     background: "#ffffff",
                     borderRadius: "8px",
                     border: "1px solid #e2e8f0",
                     padding: "1.5rem",
                     boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                    minWidth: 0,
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: "1rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f1f5f9", flexWrap: "wrap" }}>
@@ -4542,11 +4586,8 @@ export default function AdminPage() {
                   {/* Create Plan Form */}
                   <form
                     onSubmit={handleAddSubscriptionPlan}
+                    className="admin-plan-form"
                     style={{
-                      display: "grid",
-                      gridTemplateColumns: "90px 1fr 120px auto",
-                      gap: "0.55rem",
-                      alignItems: "end",
                       marginBottom: "1rem",
                       padding: "0.85rem",
                       background: "#f8faf8",
@@ -4763,6 +4804,7 @@ export default function AdminPage() {
 
                 {/* 4. Data Backup & Danger Zone (Clear Data) */}
                 <div
+                  className="admin-settings-card"
                   style={{
                     background: "#ffffff",
                     borderRadius: "8px",
@@ -4773,6 +4815,7 @@ export default function AdminPage() {
                     flexDirection: "column",
                     justifyContent: "space-between",
                     gap: "1.1rem",
+                    minWidth: 0,
                   }}
                 >
                   <div>
@@ -4910,6 +4953,23 @@ export default function AdminPage() {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* ── TAB 6: REPORTS ── */}
+          {activeTab === "reports" && (
+            <AdminReportsSection
+              businesses={reportBusinessesList}
+              cities={cities}
+              onRefresh={loadReportBusinesses}
+            />
+          )}
+
+          {/* ── TAB 7: ANALYTICS ── */}
+          {activeTab === "analytics" && (
+            <AdminAnalyticsSection
+              businesses={reportBusinessesList}
+              cities={cities}
+            />
           )}
         </main>
       </div>
@@ -5704,18 +5764,14 @@ export default function AdminPage() {
             alignItems: "center",
             justifyContent: "center",
             zIndex: 1000,
-            padding: "1rem",
+            padding: "0.5rem",
           }}
         >
           <div
+            className="admin-edit-biz-modal"
             style={{
               background: "#ffffff",
               borderRadius: "10px",
-              width: "100%",
-              maxWidth: "740px",
-              maxHeight: "90vh",
-              overflowY: "auto",
-              padding: "1.6rem",
               boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
             }}
           >
@@ -5725,21 +5781,22 @@ export default function AdminPage() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "flex-start",
-                marginBottom: "1rem",
-                paddingBottom: "0.75rem",
+                marginBottom: "0.9rem",
+                paddingBottom: "0.7rem",
                 borderBottom: "1px solid #e2e8f0",
-                gap: "0.75rem",
+                gap: "0.55rem",
               }}
             >
-              <div>
-                <h3 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#0f172a", margin: 0, display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                  <Edit2 size={17} color="#044324" /> Edit Business: {editModalBiz.name}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f172a", margin: 0, display: "flex", alignItems: "flex-start", gap: "0.4rem", wordBreak: "break-word" }}>
+                  <Edit2 size={16} color="#044324" style={{ flexShrink: 0, marginTop: "0.18rem" }} />
+                  <span>Edit Business: {editModalBiz.name}</span>
                 </h3>
-                <p style={{ fontSize: "0.78rem", color: "#64748b", margin: "0.2rem 0 0" }}>
+                <p style={{ fontSize: "0.75rem", color: "#64748b", margin: "0.2rem 0 0" }}>
                   {editModalBiz.categoryName || "Directory Listing"} &bull; {editModalBiz.location?.city || "Shivamogga"}
                 </p>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexShrink: 0 }}>
                 <Link
                   href={`/business/${editModalBiz.slug}`}
                   style={{
@@ -5774,14 +5831,12 @@ export default function AdminPage() {
 
             {/* Option Tabs */}
             <div
+              className="admin-edit-biz-tabs"
               style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(4, 1fr)",
-                gap: "0.45rem",
                 background: "#f1f6f2",
                 padding: "0.35rem",
                 borderRadius: "8px",
-                marginBottom: "1.25rem",
+                marginBottom: "1.1rem",
               }}
             >
               <button

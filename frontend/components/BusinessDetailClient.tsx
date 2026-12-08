@@ -5,6 +5,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { businessAPI } from "@/lib/api";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import SocialMediaIcons from "@/components/SocialMediaIcons";
 import {
   Phone,
   MapPin,
@@ -408,13 +409,28 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
   };
 
   const cleanPhone = (business.contact?.whatsapp || business.contact?.phone || "919448100001").replace(/\D/g, "");
+  const galleryPhotos: string[] = Array.isArray(business.media?.gallery) ? business.media.gallery : [];
+  const galleryDensityClass =
+    galleryPhotos.length <= 1
+      ? "cols-1"
+      : galleryPhotos.length === 2
+        ? "cols-2"
+        : galleryPhotos.length <= 4
+          ? "cols-4"
+          : galleryPhotos.length <= 8
+            ? "cols-5"
+            : "cols-dense";
 
   return (
-    <div style={{ background: "var(--bg)", minHeight: "100vh", paddingBottom: "5rem" }}>
+    <div style={{ background: "var(--bg)", minHeight: "100vh", paddingBottom: "3.5rem" }}>
       {/* ── Breadcrumb Bar ── */}
-      <nav aria-label="Breadcrumb" style={{ background: "#ffffff", borderBottom: "1px solid var(--border)", padding: "0.85rem 0" }}>
+      <nav
+        aria-label="Breadcrumb"
+        className="biz-detail-breadcrumb"
+        style={{ background: "#ffffff", borderBottom: "1px solid var(--border)", padding: "0.7rem 0" }}
+      >
         <div className="container">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.84rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontSize: "0.8rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
             <Link href="/" style={{ color: "var(--text-muted)", textDecoration: "none" }}>
               Home
             </Link>
@@ -432,11 +448,11 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
       </nav>
 
       {/* ── Header Banner & Profile Card ── */}
-      <div className="container" style={{ marginTop: "1.5rem" }}>
+      <div className="container biz-detail-container" style={{ marginTop: "1.15rem" }}>
         {/* Cover Photo */}
         <div
+          className="biz-detail-cover"
           style={{
-            height: "280px",
             width: "100%",
             borderRadius: "var(--radius-md)",
             overflow: "hidden",
@@ -454,28 +470,25 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
 
         {/* Profile Card Summary */}
         <div
+          className="biz-detail-profile-card"
           style={{
             background: "#ffffff",
             borderRadius: "var(--radius-md)",
             border: "1px solid var(--border)",
             boxShadow: "var(--shadow-md)",
-            padding: "clamp(1.2rem, 3vw, 1.75rem)",
-            marginTop: "-50px",
             position: "relative",
             zIndex: 10,
             display: "flex",
             flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: "1.25rem",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flex: "1 1 260px", minWidth: 0 }}>
+          <div className="biz-detail-identity" style={{ display: "flex", alignItems: "center", flex: "1 1 250px", minWidth: 0 }}>
             <div
+              className="biz-detail-logo"
               style={{
-                width: "88px",
-                height: "88px",
-                borderRadius: "14px",
+                borderRadius: "12px",
                 overflow: "hidden",
                 border: "3px solid #ffffff",
                 boxShadow: "0 4px 12px rgba(4,67,36,0.15)",
@@ -491,10 +504,10 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
             </div>
 
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
                 <span
                   style={{
-                    fontSize: "0.75rem",
+                    fontSize: "0.7rem",
                     color: "var(--primary-accent-hover)",
                     fontWeight: 800,
                     textTransform: "uppercase",
@@ -504,44 +517,40 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                   {business.categoryName}
                 </span>
                 {business.isVerified && (
-                  <span className="badge-verified">
-                    <ShieldCheck size={13} /> VERIFIED LOCAL MERCHANT
+                  <span className="badge-verified" style={{ fontSize: "0.66rem", padding: "0.14rem 0.48rem" }}>
+                    <ShieldCheck size={12} /> VERIFIED LOCAL MERCHANT
                   </span>
                 )}
               </div>
 
               {/* Primary SEO Heading */}
-              <h1 style={{ fontSize: "clamp(1.35rem, 3.5vw, 2rem)", fontWeight: 800, color: "var(--primary)", marginTop: "0.25rem", lineHeight: 1.25, wordBreak: "break-word" }}>
+              <h1 className="biz-detail-title" style={{ fontWeight: 800, color: "var(--primary)", marginTop: "0.2rem", lineHeight: 1.22, wordBreak: "break-word" }}>
                 {business.name}
               </h1>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", marginTop: "0.4rem", fontSize: "0.85rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                  <MapPin size={15} color="#044324" />
+              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginTop: "0.3rem", fontSize: "0.78rem", color: "var(--text-muted)", flexWrap: "wrap" }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: "0.26rem" }}>
+                  <MapPin size={13} color="#044324" style={{ flexShrink: 0 }} />
                   <span style={{ fontWeight: 600 }}>
                     {business.location?.area || "Shivamogga"}, {business.location?.city || "Karnataka"}
                   </span>
                 </div>
                 {business.location?.pincode && (
-                  <>
-                    <span>•</span>
-                    <span>PIN: {business.location.pincode}</span>
-                  </>
+                  <span style={{ whiteSpace: "nowrap" }}>• PIN: {business.location.pincode}</span>
                 )}
               </div>
             </div>
           </div>
 
           {/* Action Buttons & Inline Unique Image QR */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.85rem", alignItems: "center", justifyContent: "flex-end", flex: "1 1 420px" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center", maxWidth: "360px" }}>
+          <div className="biz-detail-cta-cluster">
+            <div className="biz-detail-actions-row">
               <a
                 href={`tel:${business.contact?.phone || "+919448100001"}`}
                 onClick={() => handleTrackAction("call")}
-                className="btn-forest"
-                style={{ padding: "0.65rem 1.25rem", fontSize: "0.9rem" }}
+                className="btn-forest biz-detail-cta-btn"
               >
-                <Phone size={16} /> Call Now
+                <Phone size={14} /> Call Now
               </a>
 
               <a
@@ -549,10 +558,9 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => handleTrackAction("whatsapp")}
-                className="btn-whatsapp"
-                style={{ padding: "0.65rem 1.25rem", fontSize: "0.9rem" }}
+                className="btn-whatsapp biz-detail-cta-btn"
               >
-                <WhatsAppIcon size={16} /> WhatsApp
+                <WhatsAppIcon size={14} /> WhatsApp
               </a>
 
               {business.location?.googleMapUrl && (
@@ -561,10 +569,9 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => handleTrackAction("directions")}
-                  className="btn-secondary"
-                  style={{ padding: "0.65rem 1rem", fontSize: "0.85rem" }}
+                  className="btn-secondary biz-detail-cta-btn"
                 >
-                  <MapPin size={15} color="#044324" /> Directions
+                  <MapPin size={14} color="#044324" /> Directions
                 </a>
               )}
 
@@ -574,139 +581,79 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => handleTrackAction("website")}
-                  className="btn-secondary"
-                  style={{ padding: "0.65rem 1rem", fontSize: "0.85rem" }}
+                  className="btn-secondary biz-detail-cta-btn"
                 >
-                  <Globe size={15} /> Website
+                  <Globe size={14} /> Website
                 </a>
               )}
 
-              <button
-                type="button"
-                onClick={handleShare}
-                className="btn-secondary"
-                style={{ padding: "0.65rem 0.85rem", fontSize: "0.85rem" }}
-                title="Share link & QR code"
-              >
-                <Share2 size={15} />
-                <span>Share</span>
-              </button>
-
-              {business.contact?.facebook?.trim() && (
-                <a
-                  href={business.contact.facebook.trim()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Facebook"
-                  title="Facebook"
-                  style={{ padding: "0.25rem", display: "inline-flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "#000000" }}
+              <div className="biz-detail-share-social" style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="btn-secondary biz-detail-cta-btn"
+                  title="Share link & QR code"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="#000000" aria-hidden="true">
-                    <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
-                  </svg>
-                </a>
-              )}
+                  <Share2 size={14} />
+                  <span>Share</span>
+                </button>
 
-              {business.contact?.instagram?.trim() && (
-                <a
-                  href={business.contact.instagram.trim()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram"
-                  title="Instagram"
-                  style={{ padding: "0.25rem", display: "inline-flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "#000000" }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000000" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-                  </svg>
-                </a>
-              )}
-
-              {business.contact?.youtube?.trim() && (
-                <a
-                  href={business.contact.youtube.trim()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="YouTube"
-                  title="YouTube"
-                  style={{ padding: "0.25rem", display: "inline-flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "#000000" }}
-                >
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="#000000" aria-hidden="true">
-                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                  </svg>
-                </a>
-              )}
+                <SocialMediaIcons
+                  facebook={business.contact?.facebook}
+                  instagram={business.contact?.instagram}
+                  youtube={business.contact?.youtube}
+                  size={16}
+                />
+              </div>
             </div>
 
             {/* Inline Business QR & Direct Download */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.7rem",
-                padding: "0.55rem 0.7rem",
-                background: "#f8faf8",
-                border: "1px solid #c3d7cb",
-                borderRadius: "12px",
-                marginLeft: "auto",
-              }}
-            >
-              <button
-                type="button"
-                onClick={handleShare}
-                title={`Click to view or share QR for ${business.name}`}
-                style={{
-                  width: "76px",
-                  height: "76px",
-                  padding: "3px",
-                  background: "#ffffff",
-                  border: "1px solid #d1e3d8",
-                  borderRadius: "8px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                  overflow: "hidden",
-                }}
-              >
-                {inlineQrUrl ? (
-                  <img
-                    src={inlineQrUrl}
-                    alt={`Unique QR code for ${business.name}`}
-                    style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
-                  />
-                ) : (
-                  <QrCode size={30} color="#044324" />
-                )}
-              </button>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", minWidth: "108px" }}>
-                <div style={{ fontSize: "0.72rem", fontWeight: 800, color: "#044324", lineHeight: 1.2 }}>
-                  Business QR
-                </div>
-                <div style={{ fontSize: "0.65rem", color: "#64748b", lineHeight: 1.25 }}>
-                  Scan to open link
-                </div>
+            <div className="biz-detail-qr-box">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
                 <button
                   type="button"
-                  onClick={handleDownloadQr}
-                  disabled={!qrDataUrl}
-                  className="btn-secondary"
-                  style={{
-                    padding: "0.32rem 0.6rem",
-                    fontSize: "0.72rem",
-                    fontWeight: 700,
-                    justifyContent: "center",
-                    opacity: qrDataUrl ? 1 : 0.6,
-                  }}
+                  className="biz-detail-qr-thumb"
+                  onClick={handleShare}
+                  title={`Click to view or share QR for ${business.name}`}
                 >
-                  <Download size={12} />
-                  <span>Download QR</span>
+                  {inlineQrUrl ? (
+                    <img
+                      src={inlineQrUrl}
+                      alt={`Unique QR code for ${business.name}`}
+                      style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                    />
+                  ) : (
+                    <QrCode size={26} color="#044324" />
+                  )}
                 </button>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}>
+                  <div style={{ fontSize: "0.74rem", fontWeight: 800, color: "#044324", lineHeight: 1.2 }}>
+                    Business QR
+                  </div>
+                  <div style={{ fontSize: "0.64rem", color: "#64748b", lineHeight: 1.25 }}>
+                    Scan to open link
+                  </div>
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={handleDownloadQr}
+                disabled={!qrDataUrl}
+                className="btn-secondary"
+                style={{
+                  padding: "0.34rem 0.65rem",
+                  fontSize: "0.72rem",
+                  fontWeight: 700,
+                  justifyContent: "center",
+                  opacity: qrDataUrl ? 1 : 0.6,
+                  flexShrink: 0,
+                }}
+              >
+                <Download size={12} />
+                <span>Download QR</span>
+              </button>
             </div>
           </div>
         </div>
@@ -715,17 +662,17 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
         <div
           className="business-detail-grid"
           style={{
-            marginTop: "1.75rem",
+            marginTop: "1.25rem",
           }}
         >
           {/* Left Column: Details */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
             {/* About Box */}
-            <section style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
-              <h2 style={{ fontSize: "1.3rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.75rem" }}>
+            <section className="biz-detail-section-card">
+              <h2 className="biz-detail-section-heading">
                 About {business.name}
               </h2>
-              <p style={{ color: "var(--text-secondary)", lineHeight: 1.7, fontSize: "0.94rem" }}>
+              <p className="biz-detail-about-text">
                 {business.description ||
                   business.tagline ||
                   `${business.name} is a verified business provider located in ${business.location?.area || "Shivamogga"}, Karnataka. Providing verified local services with direct phone and WhatsApp connectivity.`}
@@ -736,38 +683,24 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
                 (business.amenities && business.amenities.length > 0)) && (
                 <div
                   style={{
-                    marginTop: "1.35rem",
-                    paddingTop: "1.15rem",
+                    marginTop: "1.05rem",
+                    paddingTop: "0.95rem",
                     borderTop: "1px solid #f1f5f9",
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-                    gap: "1.25rem",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+                    gap: "1rem",
                     alignItems: "start",
                   }}
                 >
                   {business.services && business.services.length > 0 && (
                     <div>
-                      <h3 style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.65rem" }}>
+                      <h3 style={{ fontSize: "0.88rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.5rem" }}>
                         Services Offered
                       </h3>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.38rem" }}>
                         {business.services.map((service: string, index: number) => (
-                          <span
-                            key={index}
-                            style={{
-                              background: "var(--primary-accent-light)",
-                              border: "1px solid var(--primary-accent-subtle)",
-                              color: "var(--primary)",
-                              padding: "0.36rem 0.78rem",
-                              borderRadius: "var(--radius-full)",
-                              fontSize: "0.8rem",
-                              fontWeight: 600,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "0.32rem",
-                            }}
-                          >
-                            <CheckCircle2 size={13} color="#047857" /> {service}
+                          <span key={index} className="biz-detail-chip is-service">
+                            <CheckCircle2 size={12} color="#047857" /> {service}
                           </span>
                         ))}
                       </div>
@@ -776,23 +709,12 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
 
                   {business.amenities && business.amenities.length > 0 && (
                     <div>
-                      <h3 style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.65rem" }}>
+                      <h3 style={{ fontSize: "0.88rem", fontWeight: 800, color: "var(--primary)", marginBottom: "0.5rem" }}>
                         Amenities &amp; Facilities
                       </h3>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.38rem" }}>
                         {business.amenities.map((item: string, index: number) => (
-                          <span
-                            key={index}
-                            style={{
-                              background: "#ecfdf5",
-                              color: "#047857",
-                              border: "1px solid #a7f3d0",
-                              padding: "0.34rem 0.72rem",
-                              borderRadius: "var(--radius-full)",
-                              fontSize: "0.78rem",
-                              fontWeight: 600,
-                            }}
-                          >
+                          <span key={index} className="biz-detail-chip is-amenity">
                             {item}
                           </span>
                         ))}
@@ -803,36 +725,25 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
               )}
             </section>
 
-            {/* Photo Gallery */}
-            {business.media?.gallery && business.media.gallery.length > 0 && (
-              <section style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.5rem 1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem", gap: "0.75rem" }}>
-                  <h2 style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--primary)", margin: 0 }}>
+            {/* Photo Gallery (Auto-scales size & columns as photo count grows) */}
+            {galleryPhotos.length > 0 && (
+              <section className="biz-detail-section-card">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem", gap: "0.75rem" }}>
+                  <h2 className="biz-detail-section-heading" style={{ margin: 0 }}>
                     Photos &amp; Facilities
                   </h2>
-                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#047857", background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "0.2rem 0.6rem", borderRadius: "999px" }}>
-                    {business.media.gallery.length} {business.media.gallery.length === 1 ? "Photo" : "Photos"}
+                  <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#047857", background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "0.16rem 0.55rem", borderRadius: "999px" }}>
+                    {galleryPhotos.length} {galleryPhotos.length === 1 ? "Photo" : "Photos"}
                   </span>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: "0.9rem" }}>
-                  {business.media.gallery.map((imgUrl: string, idx: number) => (
+                <div className={`biz-gallery-grid ${galleryDensityClass}`}>
+                  {galleryPhotos.map((imgUrl: string, idx: number) => (
                     <button
                       key={idx}
                       type="button"
+                      className="biz-gallery-tile"
                       onClick={() => setGalleryLightboxIdx(idx)}
-                      aria-label={`View photo ${idx + 1} of ${business.media.gallery.length}`}
-                      style={{
-                        padding: 0,
-                        border: "1px solid #e2ece5",
-                        borderRadius: "10px",
-                        overflow: "hidden",
-                        background: "var(--surface-alt)",
-                        height: "170px",
-                        cursor: "zoom-in",
-                        position: "relative",
-                        display: "block",
-                        width: "100%",
-                      }}
+                      aria-label={`View photo ${idx + 1} of ${galleryPhotos.length}`}
                     >
                       <img
                         src={imgUrl}
@@ -852,13 +763,13 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
             style={{
               gridColumn: "1 / -1",
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-              gap: "1.25rem",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+              gap: "1rem",
               alignItems: "stretch",
             }}
           >
             {/* Working Hours Card */}
-            <div style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
+            <div className="biz-detail-section-card">
               <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.85rem" }}>
                 <Clock size={16} color="#044324" />
                 <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--primary)" }}>Working Hours</h3>
@@ -889,7 +800,7 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
             </div>
 
             {/* Address & Google Maps */}
-            <div style={{ background: "#ffffff", borderRadius: "var(--radius-md)", padding: "1.75rem", border: "1px solid var(--border)", boxShadow: "var(--shadow-xs)" }}>
+            <div className="biz-detail-section-card">
               <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.75rem" }}>
                 <MapPin size={16} color="#044324" />
                 <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--primary)" }}>Address &amp; Directions</h3>

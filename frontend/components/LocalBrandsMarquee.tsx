@@ -33,10 +33,7 @@ export default function LocalBrandsMarquee() {
 
   if (brands.length === 0) return null;
 
-  // Repeat items enough times so the marquee track fills wide screens seamlessly
-  const repeatCount = brands.length < 4 ? 4 : brands.length < 8 ? 2 : 1;
-  const baseTrack = Array.from({ length: repeatCount }, () => brands).flat();
-  const marqueeTrack = [...baseTrack, ...baseTrack];
+  const roundDurationSeconds = Math.max(14, Math.round(brands.length * 2.6 + 8));
 
   const renderCardContent = (brand: LocalBrandItem) => (
     <div className="local-brand-card-inner">
@@ -51,14 +48,20 @@ export default function LocalBrandsMarquee() {
     <section
       aria-label="Local Brands"
       style={{
-        marginTop: "1rem",
+        marginTop: "0.25rem",
         overflow: "hidden",
         width: "100%",
       }}
     >
       <div className="local-brands-marquee-viewport">
-        <div className="local-brands-marquee-track">
-          {marqueeTrack.map((brand, idx) => {
+        <div
+          className="local-brands-marquee-track"
+          style={{
+            animationDuration: `${roundDurationSeconds}s`,
+            animationDelay: "-3.5s",
+          }}
+        >
+          {brands.map((brand, idx) => {
             const target = (brand.linkUrl || "").trim();
             const key = `${brand._id}-${idx}`;
 

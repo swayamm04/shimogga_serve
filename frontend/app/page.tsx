@@ -10,6 +10,7 @@ import CategoryIcon from "@/components/CategoryIcon";
 import HeroBannerSlider, { HeroBannerItem } from "@/components/HeroBannerSlider";
 import LocalBrandsMarquee from "@/components/LocalBrandsMarquee";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import SocialMediaIcons from "@/components/SocialMediaIcons";
 import {
   Search,
   MapPin,
@@ -23,7 +24,6 @@ import {
   CheckCircle2,
   Clock,
   Layers,
-  Award,
   ChevronRight,
   Stethoscope,
   UtensilsCrossed,
@@ -253,7 +253,7 @@ function HomePageContent() {
           position: "relative",
           background: "linear-gradient(180deg, #f4f8f5 0%, #ffffff 100%)",
           borderBottom: "1px solid var(--border)",
-          padding: "clamp(1.15rem, 2.2vw, 1.75rem) 0 clamp(1.5rem, 2.8vw, 2.25rem)",
+          padding: "clamp(0.85rem, 1.8vw, 1.25rem) 0 clamp(0.95rem, 1.8vw, 1.35rem)",
           overflow: "visible",
           zIndex: 20,
         }}
@@ -525,16 +525,15 @@ function HomePageContent() {
 
           {/* ── MULTI-BANNER EXPANDABLE HERO SLIDER ── */}
           <HeroBannerSlider banners={heroBanners} loading={bannersLoading} />
-          <LocalBrandsMarquee />
         </div>
       </section>
 
       {/* ═══════════════════════════════════════════════════════════
           3. VISUAL CATEGORIES SHOWCASE
           ═══════════════════════════════════════════════════════════ */}
-      <section style={{ padding: "3rem 0 2rem", background: "var(--bg)" }}>
+      <section style={{ padding: "1.35rem 0 1.1rem", background: "var(--bg)" }}>
         <div className="container">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "1.5rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "0.9rem" }}>
             <div>
               <span
                 style={{
@@ -603,17 +602,17 @@ function HomePageContent() {
       {/* ═══════════════════════════════════════════════════════════
           4. LISTED BUSINESSES DIRECTORY
           ═══════════════════════════════════════════════════════════ */}
-      <section id="businesses" style={{ padding: "3rem 0 5rem" }}>
+      <section id="businesses" style={{ padding: "1.1rem 0 1.15rem" }}>
         <div className="container">
           {/* Header Controls: Count, Locality Dropdown, Active Filter Chips */}
           <div
             style={{
               background: "#ffffff",
               borderRadius: "var(--radius-sm)",
-              padding: "1rem 1.25rem",
+              padding: "0.85rem 1.1rem",
               border: "1px solid var(--border)",
               boxShadow: "var(--shadow-xs)",
-              marginBottom: "1.75rem",
+              marginBottom: "1.05rem",
               display: "flex",
               flexWrap: "wrap",
               justifyContent: "space-between",
@@ -766,9 +765,10 @@ function HomePageContent() {
                 >
                   {/* Photo & Badges */}
                   <div
+                    className="biz-card-photo"
                     style={{
                       position: "relative",
-                      height: "195px",
+                      height: "165px",
                       width: "100%",
                       background: "#e2ece5",
                       overflow: "hidden",
@@ -848,11 +848,11 @@ function HomePageContent() {
                   </div>
 
                   {/* Card Content */}
-                  <div style={{ padding: "1.35rem", display: "flex", flexDirection: "column", flexGrow: 1 }}>
-                    <div style={{ marginBottom: "0.5rem" }}>
+                  <div className="biz-card-body" style={{ padding: "1.05rem", display: "flex", flexDirection: "column", flexGrow: 1 }}>
+                    <div style={{ marginBottom: "0.4rem" }}>
                       <span
                         style={{
-                          fontSize: "0.74rem",
+                          fontSize: "0.7rem",
                           color: "var(--primary-accent-hover)",
                           fontWeight: 800,
                           textTransform: "uppercase",
@@ -862,12 +862,13 @@ function HomePageContent() {
                         {biz.categoryName}
                       </span>
                       <h3
+                        className="biz-card-title"
                         style={{
-                          fontSize: "1.2rem",
+                          fontSize: "1.05rem",
                           fontWeight: 800,
                           color: "var(--text)",
-                          marginTop: "0.2rem",
-                          lineHeight: 1.3,
+                          marginTop: "0.18rem",
+                          lineHeight: 1.28,
                         }}
                       >
                         <Link href={`/business/${biz.slug}`} style={{ color: "inherit", textDecoration: "none" }}>
@@ -876,36 +877,35 @@ function HomePageContent() {
                       </h3>
                     </div>
 
-                    {/* Rating display */}
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", marginBottom: "0.65rem" }}>
-                      <div
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "0.25rem",
-                          background: "#fef3c7",
-                          color: "#92400e",
-                          padding: "0.15rem 0.45rem",
-                          borderRadius: "4px",
-                          fontSize: "0.76rem",
-                          fontWeight: 800,
-                        }}
-                      >
-                        <Star size={12} fill="#d97706" color="#d97706" />
-                        <span>4.9</span>
+                    {/* Social Media Links */}
+                    {(biz.contact?.facebook?.trim() ||
+                      biz.contact?.instagram?.trim() ||
+                      biz.contact?.youtube?.trim() ||
+                      biz.contact?.website?.trim()) && (
+                      <div style={{ marginBottom: "0.45rem" }}>
+                        <SocialMediaIcons
+                          facebook={biz.contact?.facebook}
+                          instagram={biz.contact?.instagram}
+                          youtube={biz.contact?.youtube}
+                          website={biz.contact?.website}
+                          size={15}
+                          stopPropagation
+                        />
                       </div>
-                      <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                        (Verified Citizen Rating)
-                      </span>
-                    </div>
+                    )}
 
                     <p
+                      className="biz-card-desc"
                       style={{
                         color: "var(--text-muted)",
-                        fontSize: "0.86rem",
-                        lineHeight: 1.55,
-                        marginBottom: "1rem",
+                        fontSize: "0.8rem",
+                        lineHeight: 1.45,
+                        marginBottom: "0.7rem",
                         flexGrow: 1,
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
                       }}
                     >
                       {biz.tagline ||
@@ -913,16 +913,17 @@ function HomePageContent() {
                     </p>
 
                     <div
+                      className="biz-card-loc"
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: "0.4rem",
+                        gap: "0.35rem",
                         color: "var(--text-secondary)",
-                        fontSize: "0.82rem",
-                        marginBottom: "1.2rem",
+                        fontSize: "0.76rem",
+                        marginBottom: "0.85rem",
                       }}
                     >
-                      <MapPin size={15} color="#044324" style={{ flexShrink: 0 }} />
+                      <MapPin size={13} color="#044324" style={{ flexShrink: 0 }} />
                       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {biz.location?.address || `${biz.location?.area || selectedCity}, Karnataka`}
                       </span>
@@ -930,32 +931,39 @@ function HomePageContent() {
 
                     {/* Dual Action CTAs */}
                     <div
+                      className="biz-card-actions"
                       style={{
                         display: "grid",
                         gridTemplateColumns: "1fr 1fr",
-                        gap: "0.6rem",
-                        paddingTop: "0.85rem",
+                        gap: "0.5rem",
+                        paddingTop: "0.7rem",
                         borderTop: "1px solid var(--border)",
                       }}
                     >
                       <a
                         href={`tel:${biz.contact?.phone || "+919448100001"}`}
-                        onClick={(e) => handleActionClick(e, biz._id, "call")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleActionClick(e, biz._id, "call");
+                        }}
                         className="btn-secondary"
-                        style={{ padding: "0.55rem", fontSize: "0.85rem" }}
+                        style={{ padding: "0.48rem", fontSize: "0.8rem" }}
                       >
-                        <Phone size={14} color="#044324" /> Call Now
+                        <Phone size={13} color="#044324" /> Call Now
                       </a>
 
                       <a
                         href={`https://wa.me/${(biz.contact?.whatsapp || biz.contact?.phone || "919448100001").replace(/\D/g, "")}?text=Hello%2C%20I%20found%20your%20business%20on%20Vishwaas%20${encodeURIComponent(selectedCity)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={(e) => handleActionClick(e, biz._id, "whatsapp")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleActionClick(e, biz._id, "whatsapp");
+                        }}
                         className="btn-whatsapp"
-                        style={{ padding: "0.55rem", fontSize: "0.85rem" }}
+                        style={{ padding: "0.48rem", fontSize: "0.8rem" }}
                       >
-                        <WhatsAppIcon size={14} /> WhatsApp
+                        <WhatsAppIcon size={13} /> WhatsApp
                       </a>
                     </div>
                   </div>
@@ -967,11 +975,19 @@ function HomePageContent() {
       </section>
 
       {/* ═══════════════════════════════════════════════════════════
+          5. LOCAL BRANDS MARQUEE (AFTER BUSINESS RESULTS)
+          ═══════════════════════════════════════════════════════════ */}
+      <div className="container" style={{ paddingBottom: "0.35rem" }}>
+        <LocalBrandsMarquee />
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════
           6. MERCHANT ONBOARDING WHATSAPP BANNER
           ═══════════════════════════════════════════════════════════ */}
-      <section style={{ padding: "2rem 0 2.5rem", background: "var(--bg)" }}>
-        <div className="container">
+      <section className="onboarding-cta-section" style={{ padding: "0.9rem 0 1.4rem", background: "var(--bg)" }}>
+        <div className="container onboarding-cta-container">
           <div
+            className="onboarding-cta-card"
             style={{
               background: "linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)",
               borderRadius: "var(--radius-md)",
@@ -1002,39 +1018,22 @@ function HomePageContent() {
               }}
             />
 
-            <div style={{ flex: "1 1 520px", maxWidth: "780px", position: "relative", zIndex: 2 }}>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.4rem",
-                  padding: "0.18rem 0.65rem",
-                  background: "rgba(255,255,255,0.1)",
-                  borderRadius: "var(--radius-full)",
-                  fontSize: "0.7rem",
-                  color: "#d9f99d",
-                  fontWeight: 800,
-                  marginBottom: "0.45rem",
-                }}
-              >
-                <Award size={12} color="#84cc16" /> FOR LOCAL BUSINESSES IN {selectedCity.toUpperCase()}
-              </div>
-
-              <h2 style={{ fontSize: "clamp(1.2rem, 2.2vw, 1.6rem)", fontWeight: 800, lineHeight: 1.22, marginBottom: "0.3rem" }}>
+            <div className="onboarding-cta-text" style={{ flex: "1 1 520px", maxWidth: "780px", position: "relative", zIndex: 2 }}>
+              <h2 className="onboarding-cta-title" style={{ fontSize: "clamp(1.2rem, 2.2vw, 1.6rem)", fontWeight: 800, lineHeight: 1.22, marginBottom: "0.3rem" }}>
                 Grow Your Business with Vishwaas Verified Listing
               </h2>
 
-              <p style={{ color: "#c4d9cb", fontSize: "0.85rem", lineHeight: 1.45, margin: 0 }}>
+              <p className="onboarding-cta-desc" style={{ color: "#c4d9cb", fontSize: "0.85rem", lineHeight: 1.45, margin: 0 }}>
                 Get discovered by thousands of local residents and visitors looking for your services every day. WhatsApp onboarding takes less than 3 minutes.
               </p>
             </div>
 
-            <div style={{ position: "relative", zIndex: 2 }}>
+            <div style={{ position: "relative", zIndex: 2, flexShrink: 0 }}>
               <a
                 href={whatsAppListingHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-primary"
+                className="btn-primary onboarding-cta-btn"
                 style={{
                   padding: "0.72rem 1.45rem",
                   fontSize: "0.92rem",

@@ -71,6 +71,11 @@ export default function HeroBannerSlider({ banners, loading = false }: HeroBanne
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (activeIdx >= items.length && items.length > 0) {
@@ -160,6 +165,9 @@ export default function HeroBannerSlider({ banners, loading = false }: HeroBanne
               role="group"
               aria-roledescription="slide"
               aria-label={`${idx + 1} of ${items.length}${hasTitle ? `: ${banner.title}` : ""}`}
+              className={`hero-banner-slide ${
+                items.length === 1 ? "is-single" : isActive ? "is-active" : "is-inactive"
+              }${idx > 0 && !isActive && idx - 1 !== activeIdx ? " has-overlap" : ""}`}
               onClick={
                 isActive
                   ? banner.linkUrl?.trim()
@@ -168,19 +176,14 @@ export default function HeroBannerSlider({ banners, loading = false }: HeroBanne
                   : () => setActiveIdx(idx)
               }
               style={{
-                flex: items.length === 1 ? "1 1 100%" : isActive ? "0 0 75%" : "1 1 0%",
-                minWidth: isActive ? 0 : "56px",
-                marginLeft: idx > 0 && !isActive && idx - 1 !== activeIdx ? "-22px" : "0px",
                 zIndex: isActive ? 20 : idx + 1,
                 position: "relative",
-                borderRadius: "14px",
                 overflow: "hidden",
                 cursor: isActive ? (banner.linkUrl?.trim() ? "pointer" : "default") : "pointer",
                 background: isNoTint ? "#0f172a" : accent,
                 boxShadow: isActive
                   ? "0 12px 28px rgba(4, 67, 36, 0.16)"
-                  : "-14px 0 24px rgba(0, 0, 0, 0.45), -4px 0 10px rgba(0, 0, 0, 0.32), inset 1.5px 0 0 rgba(255, 255, 255, 0.22)",
-                transition: "flex 0.45s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.35s ease",
+                  : "-10px 0 18px rgba(0, 0, 0, 0.45), -3px 0 8px rgba(0, 0, 0, 0.28), inset 1.5px 0 0 rgba(255, 255, 255, 0.35)",
               }}
             >
               <img
@@ -225,13 +228,14 @@ export default function HeroBannerSlider({ banners, loading = false }: HeroBanne
                     {hasSubtitle && <p className="hero-main-subtitle">{banner.subtitle}</p>}
                   </div>
 
-                  {items.length > 1 && (
+                  {mounted && items.length > 1 && (
                     <>
                       <button
                         type="button"
                         onClick={handlePrev}
                         aria-label="Previous banner"
                         className="hero-slider-arrow left"
+                        suppressHydrationWarning
                       >
                         <ChevronLeft size={15} />
                       </button>
@@ -240,6 +244,7 @@ export default function HeroBannerSlider({ banners, loading = false }: HeroBanne
                         onClick={handleNext}
                         aria-label="Next banner"
                         className="hero-slider-arrow right"
+                        suppressHydrationWarning
                       >
                         <ChevronRight size={15} />
                       </button>
@@ -251,6 +256,7 @@ export default function HeroBannerSlider({ banners, loading = false }: HeroBanne
                             type="button"
                             aria-label={`Show banner ${dotIdx + 1}`}
                             onClick={() => setActiveIdx(dotIdx)}
+                            suppressHydrationWarning
                             style={{
                               width: dotIdx === activeIdx ? "16px" : "6px",
                               height: "6px",

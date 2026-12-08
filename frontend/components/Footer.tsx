@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Phone, Mail, MapPin, ShieldCheck } from "lucide-react";
+import { Phone, MapPin, ShieldCheck } from "lucide-react";
 import { useCity } from "@/context/CityContext";
 
 export default function Footer() {
@@ -50,14 +50,14 @@ export default function Footer() {
 
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem 1.25rem", fontSize: "0.78rem" }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", color: "#cbe0d3" }}>
-              <MapPin size={14} color="#84cc16" /> Kuvempu Road, Shivamogga
+              <MapPin size={14} color="#84cc16" /> Savalanga road, Shimoga - 577204
             </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", color: "#cbe0d3" }}>
-              <Phone size={14} color="#84cc16" /> Helpline &amp; WhatsApp
-            </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", color: "#cbe0d3" }}>
-              <Mail size={14} color="#84cc16" /> contact@shimogaservice.com
-            </span>
+            <a
+              href="tel:+917259231760"
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", color: "#cbe0d3", textDecoration: "none" }}
+            >
+              <Phone size={14} color="#84cc16" /> 7259231760
+            </a>
           </div>
         </div>
 

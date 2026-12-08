@@ -81,10 +81,11 @@ export default function GlobalClock() {
   if (!display) {
     return (
       <div
+        className="admin-clock-pill"
         style={{
-          height: "32px",
-          width: "220px",
-          borderRadius: "8px",
+          height: "26px",
+          width: "178px",
+          borderRadius: "7px",
           background: "#f8faf8",
           border: "1px solid #e2ece5",
         }}
@@ -94,28 +95,30 @@ export default function GlobalClock() {
 
   return (
     <div
+      className="admin-clock-pill"
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: "0.75rem",
-        padding: "0.38rem 0.8rem",
-        borderRadius: "8px",
+        gap: "0.45rem",
+        padding: "0.24rem 0.6rem",
+        borderRadius: "7px",
         background: "#f8faf8",
         border: "1px solid #e2ece5",
-        fontSize: "0.78rem",
+        fontSize: "0.7rem",
         fontWeight: 700,
         color: "#044324",
         fontVariantNumeric: "tabular-nums",
+        whiteSpace: "nowrap",
       }}
       title="Synchronized Global Time (IST)"
     >
-      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", color: "#334155" }}>
-        <Calendar size={14} color="#047857" />
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.26rem", color: "#334155" }}>
+        <Calendar size={12} color="#047857" />
         <span>{display.dateLabel}</span>
       </span>
       <span style={{ color: "#c3d7cb" }}>|</span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", color: "#044324" }}>
-        <Clock size={14} color="#65a30d" />
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.26rem", color: "#044324" }}>
+        <Clock size={12} color="#65a30d" />
         <span>{display.timeLabel}</span>
       </span>
     </div>
