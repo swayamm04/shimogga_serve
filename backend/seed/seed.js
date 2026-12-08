@@ -485,7 +485,7 @@ async function seedData() {
         location: {
           address: 'Kuvempu Road, Near Sahyadri College',
           area: 'Kuvempu Road',
-          city: 'Shimoga',
+          city: 'Shivamogga',
           state: 'Karnataka',
           pincode: '577203',
           googleMapUrl: 'https://maps.google.com/?q=Shimoga+Hospital',
@@ -553,7 +553,7 @@ async function seedData() {
         location: {
           address: 'Opp. Old Bus Stand, Durgigudi Main Road',
           area: 'Durgigudi',
-          city: 'Shimoga',
+          city: 'Shivamogga',
           state: 'Karnataka',
           pincode: '577201',
           googleMapUrl: 'https://maps.google.com/?q=Durgigudi+Shimoga',
@@ -621,7 +621,7 @@ async function seedData() {
         location: {
           address: 'Shop 14, Commercial Complex, Vinoba Nagara',
           area: 'Vinoba Nagara',
-          city: 'Shimoga',
+          city: 'Shivamogga',
           state: 'Karnataka',
           pincode: '577204',
           googleMapUrl: 'https://maps.google.com/?q=Vinoba+Nagara+Shimoga',
@@ -689,7 +689,7 @@ async function seedData() {
         location: {
           address: '2nd Floor, Gold Plaza, Tilak Nagar Main Road',
           area: 'Tilak Nagar',
-          city: 'Shimoga',
+          city: 'Shivamogga',
           state: 'Karnataka',
           pincode: '577201',
           googleMapUrl: 'https://maps.google.com/?q=Tilak+Nagar+Shimoga',
@@ -758,7 +758,7 @@ async function seedData() {
         location: {
           address: 'Near Old Toll Gate, Savanur Road',
           area: 'Savanur Road',
-          city: 'Shimoga',
+          city: 'Shivamogga',
           state: 'Karnataka',
           pincode: '577202',
           googleMapUrl: 'https://maps.google.com/?q=Savanur+Road+Shimoga',

@@ -899,6 +899,19 @@ body {
   }
 }
 
+.admin-traffic-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 640px) {
+  .admin-traffic-ref-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.35rem !important;
+  }
+}
+
 .admin-sidebar {
   position: fixed;
   top: 0;
@@ -2241,5 +2254,87 @@ body {
   .biz-gallery-grid.cols-dense .biz-gallery-tile {
     height: 56px;
     border-radius: 7px;
+  }
+}
+
+/* ── Merchant Dashboard Mobile Compact Layout ── */
+.merchant-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.05rem;
+}
+
+@media (max-width: 640px) {
+  .merchant-dashboard-page {
+    padding-top: 0.85rem !important;
+    padding-bottom: 2.25rem !important;
+  }
+  .merchant-dashboard-container {
+    padding: 0 0.75rem !important;
+  }
+  .merchant-header-card {
+    padding: 0.9rem !important;
+    border-radius: 12px !important;
+    gap: 0.75rem !important;
+    margin-bottom: 0.85rem !important;
+  }
+  .merchant-header-identity {
+    flex: 1 1 100% !important;
+    align-items: flex-start !important;
+    gap: 0.75rem !important;
+  }
+  .merchant-header-logo {
+    width: 52px !important;
+    height: 52px !important;
+    border-radius: 10px !important;
+  }
+  .merchant-header-title {
+    font-size: 1.06rem !important;
+  }
+  .merchant-live-link-wrap {
+    width: 100%;
+  }
+  .merchant-live-link-btn {
+    width: 100%;
+    padding: 0.48rem 0.85rem !important;
+    font-size: 0.78rem !important;
+  }
+  .merchant-sub-banner {
+    padding: 0.75rem 0.9rem !important;
+    margin-bottom: 1rem !important;
+  }
+  .merchant-analytics-heading {
+    font-size: 1.05rem !important;
+  }
+  .merchant-analytics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
+  }
+  .merchant-metric-card {
+    padding: 0.72rem 0.78rem !important;
+    border-radius: 10px !important;
+  }
+  .merchant-metric-label {
+    font-size: 0.68rem !important;
+  }
+  .merchant-metric-icon {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  .merchant-metric-icon svg {
+    width: 13px;
+    height: 13px;
+  }
+  .merchant-metric-val {
+    font-size: 1.32rem !important;
+    margin-top: 0.24rem !important;
+  }
+  .merchant-metric-sub {
+    font-size: 0.64rem !important;
+    margin-top: 0.12rem !important;
+  }
+  .merchant-profile-box {
+    padding: 0.95rem !important;
+    border-radius: 12px !important;
   }
 }

@@ -150,10 +150,11 @@ exports.getDashboardStats = async (req, res) => {
           totalCalls: { $sum: '$metrics.callClicks' },
           totalWhatsapp: { $sum: '$metrics.whatsappClicks' },
           totalWebsite: { $sum: '$metrics.websiteClicks' },
+          totalDirections: { $sum: '$metrics.directionsClicks' },
         },
       },
     ]);
-    const platformTraffic = viewsAgg.length > 0 ? viewsAgg[0] : { totalViews: 0, totalCalls: 0, totalWhatsapp: 0, totalWebsite: 0 };
+    const platformTraffic = viewsAgg.length > 0 ? viewsAgg[0] : { totalViews: 0, totalCalls: 0, totalWhatsapp: 0, totalWebsite: 0, totalDirections: 0 };
 
     // Total Leads
     const totalLeads = await Lead.countDocuments();

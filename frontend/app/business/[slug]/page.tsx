@@ -1,6 +1,8 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import BusinessDetailClient from "@/components/BusinessDetailClient";
+import { getRequestSiteOrigin, getServerApiBaseUrl, resolveShareImageUrl } from "@/lib/siteMetadata";
 
 interface PageProps {
   params: Promise<{
@@ -8,14 +10,12 @@ interface PageProps {
   }>;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-
 export const dynamic = "force-dynamic";
 
-async function getBusiness(slug: string) {
+const getBusiness = cache(async (slug: string) => {
   try {
-    const res = await fetch(`${API_BASE_URL}/businesses/${encodeURIComponent(slug)}`, {
+    const apiBase = getServerApiBaseUrl();
+    const res = await fetch(`${apiBase}/businesses/${encodeURIComponent(slug)}?track=0`, {
       cache: "no-store",
     });
     if (!res.ok) return null;
@@ -25,7 +25,7 @@ async function getBusiness(slug: string) {
     console.error("Error fetching business for SEO:", error);
     return null;
   }
-}
+});
 
 function getSchemaType(categorySlug: string): string {
   switch (categorySlug) {
@@ -73,8 +73,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     business.seo?.metaDescription ||
     `Direct phone & WhatsApp contact for ${business.name} in ${area}, ${city}. Phone: ${phone}. Verified ${category} listing with full address, operating hours, and zero middleman fees.`;
 
-  const canonicalUrl = `${SITE_URL}/business/${business.slug}`;
-  const businessLogo = business.media?.logo || business.media?.coverImage || "/icon.png";
+  const siteOrigin = await getRequestSiteOrigin();
+  const canonicalUrl = `${siteOrigin}/business/${business.slug}`;
+  const rawLogo = business.media?.logo || business.media?.coverImage;
+  const businessLogo = resolveShareImageUrl(rawLogo, siteOrigin);
 
   return {
     title,
@@ -96,9 +98,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ...(business.media?.logo
       ? {
           icons: {
-            icon: [{ url: business.media.logo }],
-            apple: [{ url: business.media.logo }],
-            shortcut: business.media.logo,
+            icon: [{ url: businessLogo }],
+            apple: [{ url: businessLogo }],
+            shortcut: businessLogo,
           },
         }
       : {}),
@@ -112,8 +114,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       images: [
         {
           url: businessLogo,
-          width: 800,
-          height: 800,
+          secureUrl: businessLogo,
+          width: 512,
+          height: 512,
           alt: `${business.name} logo`,
         },
       ],
@@ -158,6 +161,7 @@ export default async function BusinessDetailPage({ params }: PageProps) {
     );
   }
 
+  const siteOrigin = await getRequestSiteOrigin();
   const schemaType = getSchemaType(business.categorySlug);
 
   // Schema.org LocalBusiness JSON-LD for Google Rich Results & direct Knowledge Graph matching
@@ -166,7 +170,7 @@ export default async function BusinessDetailPage({ params }: PageProps) {
     "@type": schemaType,
     name: business.name,
     description: business.description || business.tagline,
-    url: `${SITE_URL}/business/${business.slug}`,
+    url: `${siteOrigin}/business/${business.slug}`,
     telephone: business.contact?.phone,
     email: business.contact?.email || undefined,
     image: [business.media?.coverImage, business.media?.logo].filter(Boolean),

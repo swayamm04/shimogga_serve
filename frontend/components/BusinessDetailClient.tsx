@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { businessAPI } from "@/lib/api";
@@ -266,6 +266,13 @@ export default function BusinessDetailClient({ business }: BusinessDetailClientP
   const [copiedQr, setCopiedQr] = useState(false);
   const [shareFeedback, setShareFeedback] = useState("");
   const [galleryLightboxIdx, setGalleryLightboxIdx] = useState<number | null>(null);
+  const trackedViewIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!business?._id || trackedViewIdRef.current === business._id) return;
+    trackedViewIdRef.current = business._id;
+    businessAPI.trackInteraction(business._id, "view").catch(() => {});
+  }, [business?._id]);
 
   const locationLabel = `${business.location?.area || "Shivamogga"}, ${business.location?.city || "Karnataka"}`;
   const businessImageForQr = business.media?.logo || business.media?.coverImage || "";

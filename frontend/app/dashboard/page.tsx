@@ -93,7 +93,12 @@ export default function BusinessOwnerDashboardPage() {
     setLoading(true);
     try {
       const [dashRes, catRes] = await Promise.all([
-        businessAPI.getMyDashboard(),
+        businessAPI.getMyDashboard().catch((err: any) => {
+          if (err?.status === 404) {
+            return { success: false, business: null };
+          }
+          throw err;
+        }),
         categoryAPI.getAll().catch(() => ({ success: false, data: [] })),
       ]);
 
@@ -113,23 +118,34 @@ export default function BusinessOwnerDashboardPage() {
         setEditCoverImage(dashRes.business.media?.coverImage || "");
         setEditLogo(dashRes.business.media?.logo || "");
         setEditGallery(Array.isArray(dashRes.business.media?.gallery) ? [...dashRes.business.media.gallery] : []);
+      } else {
+        setBusinessData(null);
       }
     } catch (err: any) {
-      console.error("Error loading business dashboard:", err);
+      if (err?.status !== 404) {
+        console.warn("Dashboard sync notice:", err?.message || err);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (!authLoading && (!user || (user.role !== "business" && user.role !== "admin"))) {
+    if (authLoading) return;
+    if (!user) {
+      router.replace("/auth/login?redirect=/dashboard");
+      return;
+    }
+    if (user.role === "admin") {
+      router.replace("/admin");
+      return;
+    }
+    if (user.role !== "business") {
       router.replace("/auth/login?redirect=/dashboard");
       return;
     }
 
-    if (user) {
-      loadDashboard();
-    }
+    loadDashboard();
   }, [user, authLoading, router]);
 
 
@@ -249,10 +265,12 @@ export default function BusinessOwnerDashboardPage() {
     }
   };
 
-  if (authLoading || loading) {
+  if (authLoading || loading || user?.role === "admin") {
     return (
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", paddingTop: "5rem" }}>
-        <p style={{ color: "#64748b", fontSize: "1.1rem" }}>Loading Business Dashboard &amp; Analytics...</p>
+        <p style={{ color: "#64748b", fontSize: "1.1rem" }}>
+          {user?.role === "admin" ? "Redirecting to Admin Portal..." : "Loading Business Dashboard & Analytics..."}
+        </p>
       </div>
     );
   }
@@ -265,40 +283,27 @@ export default function BusinessOwnerDashboardPage() {
             <AlertTriangle size={28} />
           </div>
           <h2 style={{ fontSize: "1.5rem", fontWeight: 800, color: "#0f172a", marginBottom: "0.5rem" }}>
-            {user?.role === "admin" ? "Platform Administrator Mode" : "Merchant Account Required"}
+            Merchant Account Required
           </h2>
           <p style={{ color: "#64748b", fontSize: "0.92rem", lineHeight: 1.6, marginBottom: "1.75rem" }}>
-            {user?.role === "admin"
-              ? "You are logged in as a Platform Administrator. To manage directory listings, verified categories, and provision merchant credentials, visit the Admin Portal."
-              : "This dashboard is exclusively for verified local businesses and service partners. Business listings and merchant login credentials are created and managed by directory administrators."}
+            This dashboard is exclusively for verified local businesses and service partners. Business listings and merchant login credentials are created and managed by directory administrators.
           </p>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-            {user?.role === "admin" ? (
-              <Link
-                href="/admin"
-                style={{ background: "#0284c7", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "6px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
-              >
-                <ShieldCheck size={16} /> Open Directory Admin Portal
-              </Link>
-            ) : (
-              <>
-                <a
-                  href="https://wa.me/919448100001?text=Hello%20Admin%2C%20I%20would%20like%20to%20register%20my%20business%20on%20Karnataka%20Services"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ background: "#059669", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "6px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
-                >
-                  <WhatsAppIcon size={16} /> Request Business Listing via WhatsApp
-                </a>
-                <Link
-                  href="/profile"
-                  style={{ background: "#f1f5f9", color: "#334155", padding: "0.65rem 1.4rem", borderRadius: "6px", fontWeight: 600, textDecoration: "none" }}
-                >
-                  View My User Profile
-                </Link>
-              </>
-            )}
+            <a
+              href="https://wa.me/919448100001?text=Hello%20Admin%2C%20I%20would%20like%20to%20register%20my%20business%20on%20Karnataka%20Services"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ background: "#059669", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "6px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}
+            >
+              <WhatsAppIcon size={16} /> Request Business Listing via WhatsApp
+            </a>
+            <Link
+              href="/profile"
+              style={{ background: "#f1f5f9", color: "#334155", padding: "0.65rem 1.4rem", borderRadius: "6px", fontWeight: 600, textDecoration: "none" }}
+            >
+              View My User Profile
+            </Link>
           </div>
         </div>
       </div>
@@ -310,30 +315,32 @@ export default function BusinessOwnerDashboardPage() {
   const isExpiringSoon = subscription?.isExpiringSoon || (daysRemaining > 0 && daysRemaining <= 15);
 
   return (
-    <div style={{ background: "#f8fafc", minHeight: "100vh", paddingTop: "5.5rem", paddingBottom: "5rem" }}>
-      <div className="container" style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 1.5rem" }}>
+    <div className="merchant-dashboard-page" style={{ background: "#f8fafc", minHeight: "100vh", paddingTop: "1.5rem", paddingBottom: "3.5rem" }}>
+      <div className="container merchant-dashboard-container" style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 1.25rem" }}>
         {/* Welcome & Business Header */}
         <div
+          className="merchant-header-card"
           style={{
             background: "#fff",
-            borderRadius: "18px",
+            borderRadius: "16px",
             border: "1px solid #e2e8f0",
-            padding: "2rem",
-            marginBottom: "2rem",
+            padding: "1.5rem",
+            marginBottom: "1.25rem",
             boxShadow: "0 4px 20px rgba(0,0,0,0.03)",
             display: "flex",
             flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: "1.5rem",
+            gap: "1rem",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "1.2rem", flex: "1 1 350px" }}>
+          <div className="merchant-header-identity" style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 280px", minWidth: 0 }}>
             <div
+              className="merchant-header-logo"
               style={{
-                width: "70px",
-                height: "70px",
-                borderRadius: "14px",
+                width: "68px",
+                height: "68px",
+                borderRadius: "12px",
                 overflow: "hidden",
                 border: "2px solid #e2e8f0",
                 background: "#f1f5f9",
@@ -347,43 +354,46 @@ export default function BusinessOwnerDashboardPage() {
               />
             </div>
 
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
+                <span style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>
                   {businessData.categoryName}
                 </span>
                 {businessData.isVerified && (
-                  <span style={{ background: "#ecfdf5", color: "#059669", fontSize: "0.72rem", fontWeight: 700, padding: "0.15rem 0.5rem", borderRadius: "999px" }}>
+                  <span style={{ background: "#ecfdf5", color: "#059669", fontSize: "0.68rem", fontWeight: 700, padding: "0.14rem 0.48rem", borderRadius: "999px", whiteSpace: "nowrap" }}>
                     ✓ Verified Merchant
                   </span>
                 )}
               </div>
-              <h1 style={{ fontSize: "1.8rem", fontWeight: 800, color: "#0f172a", marginTop: "0.2rem" }}>
+              <h1 className="merchant-header-title" style={{ fontSize: "1.55rem", fontWeight: 800, color: "#0f172a", marginTop: "0.2rem", lineHeight: 1.24, wordBreak: "break-word" }}>
                 {businessData.name}
               </h1>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", color: "#64748b", fontSize: "0.85rem", marginTop: "0.2rem" }}>
-                <MapPin size={14} color="#FF6B00" />
-                <span>{businessData.location?.address || `${businessData.location?.area}, Shimoga`}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", color: "#64748b", fontSize: "0.8rem", marginTop: "0.2rem" }}>
+                <MapPin size={13} color="#65a30d" style={{ flexShrink: 0 }} />
+                <span>{businessData.location?.address || `${businessData.location?.area}, ${businessData.location?.city || "Shivamogga"}`}</span>
               </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: "0.8rem", alignItems: "center" }}>
+          <div className="merchant-live-link-wrap" style={{ display: "flex", gap: "0.8rem", alignItems: "center" }}>
             <Link
               href={`/business/${businessData.slug}`}
               target="_blank"
+              className="merchant-live-link-btn"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
+                justifyContent: "center",
                 gap: "0.4rem",
                 background: "#f1f5f9",
                 border: "1px solid #cbd5e1",
-                padding: "0.6rem 1rem",
+                padding: "0.52rem 0.95rem",
                 borderRadius: "8px",
                 color: "#334155",
                 fontWeight: 600,
-                fontSize: "0.85rem",
+                fontSize: "0.82rem",
                 textDecoration: "none",
+                whiteSpace: "nowrap",
               }}
             >
               <ExternalLink size={14} /> View Live Listing
@@ -393,122 +403,117 @@ export default function BusinessOwnerDashboardPage() {
 
         {/* ── SUBSCRIPTION STATUS BANNER / ALERT ── */}
         <div
+          className="merchant-sub-banner"
           style={{
             background: isExpired ? "#fef2f2" : isExpiringSoon ? "#fffbeb" : "#ecfdf5",
             border: isExpired ? "1px solid #fecaca" : isExpiringSoon ? "1px solid #fde68a" : "1px solid #a7f3d0",
-            borderRadius: "14px",
-            padding: "1.2rem 1.6rem",
-            marginBottom: "2rem",
+            borderRadius: "12px",
+            padding: "1rem 1.35rem",
+            marginBottom: "1.35rem",
             display: "flex",
             flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: "1rem",
+            gap: "0.85rem",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.8rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
             {isExpired ? (
-              <AlertTriangle size={24} color="#b91c1c" />
+              <AlertTriangle size={22} color="#b91c1c" style={{ flexShrink: 0 }} />
             ) : isExpiringSoon ? (
-              <Clock size={24} color="#b45309" />
+              <Clock size={22} color="#b45309" style={{ flexShrink: 0 }} />
             ) : (
-              <ShieldCheck size={24} color="#059669" />
+              <ShieldCheck size={22} color="#059669" style={{ flexShrink: 0 }} />
             )}
-            <div>
-              <div style={{ fontWeight: 800, color: isExpired ? "#991b1b" : isExpiringSoon ? "#92400e" : "#065f46" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: "0.92rem", color: isExpired ? "#991b1b" : isExpiringSoon ? "#92400e" : "#065f46" }}>
                 {isExpired
                   ? "Subscription Expired — Rank Deprioritized"
                   : isExpiringSoon
                   ? `Subscription Expiring Soon: ${daysRemaining} Days Left!`
-                  : `Active Subscription: Ranking on Top of Shimoga Searches`}
+                  : `Active Subscription: Ranking on Top of ${businessData.location?.city || "Shivamogga"} Searches`}
               </div>
-              <div style={{ fontSize: "0.82rem", color: isExpired ? "#b91c1c" : isExpiringSoon ? "#b45309" : "#047857" }}>
-                Plan: <b>{subscription?.planDuration || "1 Year"}</b> • Registered On:{" "}
-                {new Date(subscription?.registeredDate || businessData.createdAt).toLocaleDateString()} • Valid Until:{" "}
+              <div style={{ fontSize: "0.78rem", color: isExpired ? "#b91c1c" : isExpiringSoon ? "#b45309" : "#047857", marginTop: "0.15rem" }}>
+                Plan: <b>{subscription?.planDuration || "1 Year"}</b> &bull; Registered On:{" "}
+                {new Date(subscription?.registeredDate || businessData.createdAt).toLocaleDateString()} &bull; Valid Until:{" "}
                 {new Date(subscription?.expiryDate).toLocaleDateString()}
               </div>
             </div>
           </div>
         </div>
 
-        {/* ── CUSTOMER VISITOR ANALYTICS CARDS (AS EXPLICITLY REQUESTED) ── */}
-        <div style={{ marginBottom: "2.5rem" }}>
-          <div style={{ marginBottom: "1rem" }}>
-            <h2 style={{ fontSize: "1.3rem", fontWeight: 800, color: "#0f172a" }}>
+        {/* ── CUSTOMER VISITOR ANALYTICS CARDS ── */}
+        <div style={{ marginBottom: "1.75rem" }}>
+          <div style={{ marginBottom: "0.85rem" }}>
+            <h2 className="merchant-analytics-heading" style={{ fontSize: "1.2rem", fontWeight: 800, color: "#0f172a", margin: "0 0 0.18rem" }}>
               Customer Traffic &amp; Visit Analytics
             </h2>
-            <p style={{ color: "#64748b", fontSize: "0.88rem" }}>
-              Real-time counts of visitors discovering and contacting your business from ShimogaBiz.
+            <p style={{ color: "#64748b", fontSize: "0.82rem", margin: 0 }}>
+              Real-time counts of visitors discovering and contacting your business from Vishwaas.
             </p>
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: "1.2rem",
-            }}
-          >
+          <div className="merchant-analytics-grid">
             {/* Total Visitors from site */}
-            <div style={{ background: "#fff", borderRadius: "14px", padding: "1.5rem", border: "1px solid #e2e8f0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "0.85rem", color: "#64748b", fontWeight: 600 }}>Total Visitors</span>
-                <div style={{ width: "34px", height: "34px", borderRadius: "8px", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", color: "#0f172a" }}>
-                  <Eye size={18} />
+            <div className="merchant-metric-card" style={{ background: "#fff", borderRadius: "12px", padding: "1.2rem", border: "1px solid #e2e8f0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
+                <span className="merchant-metric-label" style={{ fontSize: "0.82rem", color: "#64748b", fontWeight: 600 }}>Total Visitors</span>
+                <div className="merchant-metric-icon" style={{ width: "32px", height: "32px", borderRadius: "8px", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", color: "#0f172a", flexShrink: 0 }}>
+                  <Eye size={16} />
                 </div>
               </div>
-              <div style={{ fontSize: "2.2rem", fontWeight: 800, color: "#0f172a", marginTop: "0.4rem" }}>
+              <div className="merchant-metric-val" style={{ fontSize: "1.9rem", fontWeight: 800, color: "#0f172a", marginTop: "0.35rem" }}>
                 {metrics?.totalViews || 0}
               </div>
-              <div style={{ fontSize: "0.78rem", color: "#059669", fontWeight: 600, marginTop: "0.2rem" }}>
+              <div className="merchant-metric-sub" style={{ fontSize: "0.75rem", color: "#059669", fontWeight: 600, marginTop: "0.18rem" }}>
                 Profile impressions on site
               </div>
             </div>
 
             {/* Direct Phone Calls */}
-            <div style={{ background: "#fff", borderRadius: "14px", padding: "1.5rem", border: "1px solid #e2e8f0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "0.85rem", color: "#64748b", fontWeight: 600 }}>Direct Phone Calls</span>
-                <div style={{ width: "34px", height: "34px", borderRadius: "8px", background: "#ecfdf5", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669" }}>
-                  <Phone size={18} />
+            <div className="merchant-metric-card" style={{ background: "#fff", borderRadius: "12px", padding: "1.2rem", border: "1px solid #e2e8f0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
+                <span className="merchant-metric-label" style={{ fontSize: "0.82rem", color: "#64748b", fontWeight: 600 }}>Direct Phone Calls</span>
+                <div className="merchant-metric-icon" style={{ width: "32px", height: "32px", borderRadius: "8px", background: "#ecfdf5", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669", flexShrink: 0 }}>
+                  <Phone size={16} />
                 </div>
               </div>
-              <div style={{ fontSize: "2.2rem", fontWeight: 800, color: "#059669", marginTop: "0.4rem" }}>
+              <div className="merchant-metric-val" style={{ fontSize: "1.9rem", fontWeight: 800, color: "#059669", marginTop: "0.35rem" }}>
                 {metrics?.callClicks || 0}
               </div>
-              <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "0.2rem" }}>
+              <div className="merchant-metric-sub" style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.18rem" }}>
                 Tapped &quot;Call Now&quot; button
               </div>
             </div>
 
             {/* WhatsApp Chats */}
-            <div style={{ background: "#fff", borderRadius: "14px", padding: "1.5rem", border: "1px solid #e2e8f0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "0.85rem", color: "#64748b", fontWeight: 600 }}>WhatsApp Chats</span>
-                <div style={{ width: "34px", height: "34px", borderRadius: "8px", background: "#ecfdf5", display: "flex", alignItems: "center", justifyContent: "center", color: "#25D366" }}>
-                  <WhatsAppIcon size={18} />
+            <div className="merchant-metric-card" style={{ background: "#fff", borderRadius: "12px", padding: "1.2rem", border: "1px solid #e2e8f0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
+                <span className="merchant-metric-label" style={{ fontSize: "0.82rem", color: "#64748b", fontWeight: 600 }}>WhatsApp Chats</span>
+                <div className="merchant-metric-icon" style={{ width: "32px", height: "32px", borderRadius: "8px", background: "#f7fee7", display: "flex", alignItems: "center", justifyContent: "center", color: "#65a30d", flexShrink: 0 }}>
+                  <WhatsAppIcon size={16} />
                 </div>
               </div>
-              <div style={{ fontSize: "2.2rem", fontWeight: 800, color: "#0f172a", marginTop: "0.4rem" }}>
+              <div className="merchant-metric-val" style={{ fontSize: "1.9rem", fontWeight: 800, color: "#0f172a", marginTop: "0.35rem" }}>
                 {metrics?.whatsappClicks || 0}
               </div>
-              <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "0.2rem" }}>
+              <div className="merchant-metric-sub" style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.18rem" }}>
                 Direct customer chats
               </div>
             </div>
 
             {/* Map Directions */}
-            <div style={{ background: "#fff", borderRadius: "14px", padding: "1.5rem", border: "1px solid #e2e8f0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "0.85rem", color: "#64748b", fontWeight: 600 }}>Directions &amp; Map</span>
-                <div style={{ width: "34px", height: "34px", borderRadius: "8px", background: "#fff7ed", display: "flex", alignItems: "center", justifyContent: "center", color: "#ea580c" }}>
-                  <MapPin size={18} />
+            <div className="merchant-metric-card" style={{ background: "#fff", borderRadius: "12px", padding: "1.2rem", border: "1px solid #e2e8f0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
+                <span className="merchant-metric-label" style={{ fontSize: "0.82rem", color: "#64748b", fontWeight: 600 }}>Directions &amp; Map</span>
+                <div className="merchant-metric-icon" style={{ width: "32px", height: "32px", borderRadius: "8px", background: "#fff7ed", display: "flex", alignItems: "center", justifyContent: "center", color: "#ea580c", flexShrink: 0 }}>
+                  <MapPin size={16} />
                 </div>
               </div>
-              <div style={{ fontSize: "2.2rem", fontWeight: 800, color: "#0f172a", marginTop: "0.4rem" }}>
+              <div className="merchant-metric-val" style={{ fontSize: "1.9rem", fontWeight: 800, color: "#0f172a", marginTop: "0.35rem" }}>
                 {metrics?.directionsClicks || 0}
               </div>
-              <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "0.2rem" }}>
+              <div className="merchant-metric-sub" style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.18rem" }}>
                 Navigated to your store
               </div>
             </div>
@@ -516,7 +521,7 @@ export default function BusinessOwnerDashboardPage() {
         </div>
 
         {/* ── BUSINESS PROFILE & CONTACT (REFER-ONLY BY DEFAULT + EDIT BUTTON) ── */}
-        <div style={{ background: "#fff", borderRadius: "16px", border: "1px solid #e2e8f0", padding: "2rem" }}>
+        <div className="merchant-profile-box" style={{ background: "#fff", borderRadius: "14px", border: "1px solid #e2e8f0", padding: "1.5rem" }}>
             <div
               style={{
                 display: "flex",

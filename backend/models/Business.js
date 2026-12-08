@@ -104,7 +104,7 @@ const businessSchema = new mongoose.Schema(
       },
       city: {
         type: String,
-        default: 'Shimoga',
+        default: 'Shivamogga',
       },
       state: {
         type: String,

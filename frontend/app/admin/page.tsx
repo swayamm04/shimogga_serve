@@ -2055,6 +2055,70 @@ export default function AdminPage() {
   const adminDisplayName = user?.name && user.name !== "Shimoga Service Admin" ? user.name : "Vishwaas Admin";
   const adminInitial = adminDisplayName.charAt(0).toUpperCase();
 
+  const trafficSource = reportBusinessesList.length > 0 ? reportBusinessesList : allBusinesses;
+  const platformTrafficTotals = {
+    totalViews:
+      stats?.platformTraffic?.totalViews ??
+      trafficSource.reduce((acc, b) => acc + (Number(b?.metrics?.totalViews) || 0), 0),
+    callClicks:
+      stats?.platformTraffic?.totalCalls ??
+      trafficSource.reduce((acc, b) => acc + (Number(b?.metrics?.callClicks) || 0), 0),
+    whatsappClicks:
+      stats?.platformTraffic?.totalWhatsapp ??
+      trafficSource.reduce((acc, b) => acc + (Number(b?.metrics?.whatsappClicks) || 0), 0),
+    directionsClicks:
+      stats?.platformTraffic?.totalDirections ??
+      trafficSource.reduce((acc, b) => acc + (Number(b?.metrics?.directionsClicks) || 0), 0),
+  };
+
+  const renderCompactTrafficReference = (
+    m: { totalViews?: number; callClicks?: number; whatsappClicks?: number; directionsClicks?: number },
+    titleLabel?: string
+  ) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+      {titleLabel && (
+        <div style={{ fontSize: "0.66rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+          {titleLabel}
+        </div>
+      )}
+      <div className="admin-traffic-ref-grid">
+        {[
+          { label: "Visitors", val: m?.totalViews || 0, icon: <Eye size={12} color="#0f172a" />, bg: "#f1f5f9", valColor: "#0f172a" },
+          { label: "Phone Calls", val: m?.callClicks || 0, icon: <Phone size={12} color="#059669" />, bg: "#ecfdf5", valColor: "#059669" },
+          { label: "WhatsApp", val: m?.whatsappClicks || 0, icon: <MessageCircle size={12} color="#65a30d" />, bg: "#f7fee7", valColor: "#4d7c0f" },
+          { label: "Directions", val: m?.directionsClicks || 0, icon: <MapPin size={12} color="#ea580c" />, bg: "#fff7ed", valColor: "#c2410c" },
+        ].map((item) => (
+          <div
+            key={item.label}
+            style={{
+              background: "#f8faf8",
+              border: "1px solid #e2ece5",
+              borderRadius: "6px",
+              padding: "0.42rem 0.6rem",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "0.4rem",
+              minWidth: 0,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: "0.62rem", color: "#64748b", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {item.label}
+              </div>
+              <div style={{ fontSize: "0.95rem", fontWeight: 800, color: item.valColor, lineHeight: 1.15 }}>
+                {Number(item.val).toLocaleString("en-IN")}
+              </div>
+            </div>
+            <div style={{ width: "24px", height: "24px", borderRadius: "5px", background: item.bg, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              {item.icon}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div
       style={{
@@ -2598,7 +2662,22 @@ export default function AdminPage() {
 
           {/* ── TAB 1: DASHBOARD ── */}
           {activeTab === "dashboard" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.35rem" }}>
+              {/* Compact Customer Traffic Reference Row */}
+              <div
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "6px",
+                  padding: "0.65rem 0.85rem",
+                }}
+              >
+                {renderCompactTrafficReference(
+                  platformTrafficTotals,
+                  "Customer Traffic Reference (All Listings)"
+                )}
+              </div>
+
               {/* Expiring Soon & Expired Lists Side by Side */}
               <div className="admin-alerts-grid">
                 {[
@@ -5827,6 +5906,14 @@ export default function AdminPage() {
                   <X size={20} />
                 </button>
               </div>
+            </div>
+
+            {/* Compact Per-Business Customer Traffic Reference */}
+            <div style={{ marginBottom: "0.9rem" }}>
+              {renderCompactTrafficReference(
+                editModalBiz.metrics || {},
+                "Customer Traffic Reference"
+              )}
             </div>
 
             {/* Option Tabs */}

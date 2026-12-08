@@ -105,7 +105,11 @@ export const businessAPI = {
   getBySlug: (slug: string) =>
     api.get<any>(`/businesses/${slug}`),
   trackInteraction: (businessId: string, action: 'call' | 'whatsapp' | 'website' | 'directions' | 'view') =>
-    api.post<any>(`/businesses/${businessId}/track`, { action }),
+    request<any>(`/businesses/${businessId}/track`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+      keepalive: true,
+    }),
   getMyDashboard: () =>
     api.get<any>('/businesses/my/dashboard'),
   updateMyProfile: (data: any) =>

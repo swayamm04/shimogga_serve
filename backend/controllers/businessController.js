@@ -189,18 +189,20 @@ exports.getBusinessBySlug = async (req, res) => {
       });
     }
 
-    // Increment page views metric
-    business.metrics.totalViews = (business.metrics.totalViews || 0) + 1;
-    await business.save();
+    if (req.query.track !== '0') {
+      // Increment page views metric
+      business.metrics.totalViews = (business.metrics.totalViews || 0) + 1;
+      await business.save();
 
-    // Log the view asynchronously in VisitLog
-    VisitLog.create({
-      business: business._id,
-      action: 'view',
-      userAgent: req.headers['user-agent'] || '',
-      ip: req.ip || '',
-      referrer: req.headers.referer || '',
-    }).catch((err) => console.error('VisitLog error:', err.message));
+      // Log the view asynchronously in VisitLog
+      VisitLog.create({
+        business: business._id,
+        action: 'view',
+        userAgent: req.headers['user-agent'] || '',
+        ip: req.ip || '',
+        referrer: req.headers.referer || '',
+      }).catch((err) => console.error('VisitLog error:', err.message));
+    }
 
     // Fetch latest reviews for this business
     const reviews = await Review.find({ business: business._id }).sort({ createdAt: -1 }).limit(10);
