@@ -10,7 +10,6 @@ import CategoryIcon from "@/components/CategoryIcon";
 import HeroBannerSlider, { HeroBannerItem } from "@/components/HeroBannerSlider";
 import LocalBrandsMarquee from "@/components/LocalBrandsMarquee";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
-import SocialMediaIcons from "@/components/SocialMediaIcons";
 import {
   Search,
   MapPin,
@@ -876,23 +875,6 @@ function HomePageContent() {
                         </Link>
                       </h3>
                     </div>
-
-                    {/* Social Media Links */}
-                    {(biz.contact?.facebook?.trim() ||
-                      biz.contact?.instagram?.trim() ||
-                      biz.contact?.youtube?.trim() ||
-                      biz.contact?.website?.trim()) && (
-                      <div style={{ marginBottom: "0.45rem" }}>
-                        <SocialMediaIcons
-                          facebook={biz.contact?.facebook}
-                          instagram={biz.contact?.instagram}
-                          youtube={biz.contact?.youtube}
-                          website={biz.contact?.website}
-                          size={15}
-                          stopPropagation
-                        />
-                      </div>
-                    )}
 
                     <p
                       className="biz-card-desc"

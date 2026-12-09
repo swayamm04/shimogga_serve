@@ -196,7 +196,7 @@ export function getCityAreas(cityName: string): string[] {
 }
 
 // WhatsApp redirect link builder for Admin-Only business listing
-export const ADMIN_WHATSAPP_NUMBER = "919448100001";
+export const ADMIN_WHATSAPP_NUMBER = "917259231760";
 
 export function getWhatsAppListingUrl(cityName = "Shivamogga", planName = ""): string {
   const planText = planName ? ` for the ${planName} listing plan` : "";

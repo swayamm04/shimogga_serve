@@ -8,6 +8,7 @@ import { useCity } from "@/context/CityContext";
 import { businessAPI, categoryAPI, uploadAPI } from "@/lib/api";
 import NoticeDialog, { NoticeDialogState } from "@/components/NoticeDialog";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import { ADMIN_WHATSAPP_NUMBER } from "@/data/cities";
 import BusinessProfileFields, {
   BusinessProfileData,
   createEmptyBusinessProfileData,
@@ -291,7 +292,7 @@ export default function BusinessOwnerDashboardPage() {
 
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
             <a
-              href="https://wa.me/919448100001?text=Hello%20Admin%2C%20I%20would%20like%20to%20register%20my%20business%20on%20Karnataka%20Services"
+              href={`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=Hello%20Admin%2C%20I%20would%20like%20to%20register%20my%20business%20on%20Vishwaas`}
               target="_blank"
               rel="noopener noreferrer"
               style={{ background: "#059669", color: "#fff", padding: "0.75rem 1.4rem", borderRadius: "6px", fontWeight: 700, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}

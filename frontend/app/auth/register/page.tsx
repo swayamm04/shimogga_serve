@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ShieldCheck, ArrowRight } from "lucide-react";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import { ADMIN_WHATSAPP_NUMBER } from "@/data/cities";
 
 export default function RegisterUserPage() {
   return (
@@ -47,7 +48,7 @@ export default function RegisterUserPage() {
               Sign In with Assigned Credentials <ArrowRight size={16} />
             </Link>
             <a
-              href="https://wa.me/919448100001?text=Hello%20Super%20Admin%2C%20I%20would%20like%20to%20list%20my%20business%20on%20Vishwaas%20and%20receive%20login%20credentials"
+              href={`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=Hello%20Super%20Admin%2C%20I%20would%20like%20to%20list%20my%20business%20on%20Vishwaas%20and%20receive%20login%20credentials`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-secondary"
