@@ -17,22 +17,22 @@ export async function generateMetadata(): Promise<Metadata> {
       template: "%s | Vishwaas",
     },
     description:
-      "Vishwaas is Karnataka's trusted verified local business and essential services directory covering Shivamogga, Bengaluru, Mysuru, and 12 cities. Direct 1-tap phone & WhatsApp access to verified hospitals, restaurants, home repairs, clinics, and local merchants with zero middleman fees.",
+      "Discover local businesses and essential services across Karnataka with Vishwaas. Explore businesses by city and category, including shops, restaurants, healthcare providers, professionals, and local service providers. Contact businesses directly by phone or WhatsApp.",
     applicationName: "Vishwaas",
     keywords: [
       "Vishwaas",
       "Vishwaas directory",
       "Vishwaas local services",
-      "Shivamogga services",
-      "Shimoga business directory",
-      "Karnataka local services",
-      "verified local businesses Karnataka",
-      "hospitals in Shivamogga",
-      "doctors in Shivamogga",
-      "restaurants in Shivamogga",
-      "home repairs Shivamogga",
-      "electrician plumber Shivamogga",
-      "emergency helpline Shivamogga",
+      "local services across Karnataka",
+      "Karnataka business directory",
+      "businesses by city in Karnataka",
+      "local shops and service providers Karnataka",
+      "hospitals and healthcare services Karnataka",
+      "doctors and clinics Karnataka",
+      "restaurants across Karnataka",
+      "home repair services Karnataka",
+      "electricians and plumbers Karnataka",
+      "local business contact directory Karnataka",
     ],
     authors: [{ name: "Vishwaas Local Services Network" }],
     creator: "Vishwaas",
@@ -57,7 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title: "Vishwaas — Verified Local Services & Business Directory",
       description:
-        "Connect directly with verified local doctors, restaurants, electricians, garages, and merchants across Shivamogga and 12 Karnataka cities with zero commission fees.",
+        "Discover local businesses, healthcare providers, restaurants, professionals, and service providers across Karnataka. Find businesses by city and category and contact them directly.",
       url: siteUrl,
       type: "website",
       locale: "en_IN",
@@ -77,7 +77,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title: "Vishwaas — Verified Local Services & Business Directory",
       description:
-        "Direct phone & WhatsApp access to verified local services across Shivamogga & 12 Karnataka cities.",
+        "Explore local businesses and services across Karnataka. Find businesses by city and category and contact them directly by phone or WhatsApp.",
       images: [faviconOgUrl],
     },
     robots: {
@@ -109,7 +109,7 @@ export default async function RootLayout({
         url: siteUrl,
         logo: `${siteUrl}/icon.png`,
         description:
-          "Verified local business and essential services directory across Shivamogga and Karnataka cities.",
+          "A directory to discover local businesses and essential services across cities in Karnataka.",
         contactPoint: {
           "@type": "ContactPoint",
           telephone: "+91 7259231760",

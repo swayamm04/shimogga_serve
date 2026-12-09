@@ -60,18 +60,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
-  const area = business.location?.area || "Shivamogga";
-  const city = business.location?.city || "Karnataka";
+  const area = business.location?.area || "";
+  const city = business.location?.city || "";
   const phone = business.contact?.phone || "";
   const category = business.categoryName || "Local Services";
 
   // Highly targeted title for Google Search ranking:
   // e.g. "Meenakshi Pure Veg Family Restaurant - Durgigudi, Shimoga | Contact & Address"
-  const title = business.seo?.metaTitle || `${business.name} - ${area}, ${city} | Direct Contact & Services`;
+  const title = business.seo?.metaTitle || `${business.name} | ${category} in ${[area, city].filter(Boolean).join(", ") || "Karnataka"} | Vishwaas`;
 
   const description =
     business.seo?.metaDescription ||
-    `Direct phone & WhatsApp contact for ${business.name} in ${area}, ${city}. Phone: ${phone}. Verified ${category} listing with full address, operating hours, and zero middleman fees.`;
+    `Discover ${business.name}, a ${category}${[area, city].filter(Boolean).length ? ` in ${[area, city].filter(Boolean).join(", ")}` : " in Karnataka"}. Contact the business directly through Vishwaas.${phone ? ` Phone: ${phone}.` : ""}`;
 
   const siteOrigin = await getRequestSiteOrigin();
   const canonicalUrl = `${siteOrigin}/business/${business.slug}`;
@@ -177,9 +177,9 @@ export default async function BusinessDetailPage({ params }: PageProps) {
     address: {
       "@type": "PostalAddress",
       streetAddress: business.location?.address,
-      addressLocality: business.location?.area || "Shivamogga",
+      addressLocality: business.location?.area || business.location?.city || undefined,
       addressRegion: business.location?.state || "Karnataka",
-      postalCode: business.location?.pincode || "577201",
+      postalCode: business.location?.pincode || undefined,
       addressCountry: "IN",
     },
     priceRange: "₹₹",
